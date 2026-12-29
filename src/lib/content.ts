@@ -23,6 +23,7 @@ const es = {
   skip: "Ir al contenido",
   nav: { work: "Proyectos", path: "Recorrido", contact: "Contacto" },
   switchTo: "English",
+  line: { label: "Paradas", start: "Inicio" },
   hero: {
     claim: "Construyo agentes de IA y mido si funcionan.",
     detail:
@@ -61,7 +62,7 @@ const es = {
     text: "Racional API calcula redes de desagüe pluvial. Reescribí en Python un programa de los años 80 y da los mismos resultados que el original en dos redes reales, de 99 y 41 nodos.",
     code: "Ver el código de Racional API",
     stack: "Python, FastAPI, Pydantic, Docker, GitHub Actions",
-    try: "Probá el cálculo: cambiá el caudal o la pendiente y el caño se redimensiona. De paso, desagotás la calle.",
+    try: "Probá el cálculo: cambiá el caudal o la pendiente y el caño se redimensiona. De paso, desagotás la vía.",
     flow: "Caudal",
     slope: "Pendiente",
     diameter: "Diámetro comercial",
@@ -138,6 +139,7 @@ const en: Content = {
   skip: "Skip to content",
   nav: { work: "Projects", path: "Background", contact: "Contact" },
   switchTo: "Español",
+  line: { label: "Stops", start: "Start" },
   hero: {
     claim: "I build AI agents and measure whether they work.",
     detail:
@@ -176,7 +178,7 @@ const en: Content = {
     text: "Racional API sizes storm drain networks. I rewrote a 1980s program in Python, and it matches the original’s results on two real networks of 99 and 41 nodes.",
     code: "See the Racional API code",
     stack: "Python, FastAPI, Pydantic, Docker, GitHub Actions",
-    try: "Try the calculation: change the flow or the slope and the pipe resizes. You’ll drain the street too.",
+    try: "Try the calculation: change the flow or the slope and the pipe resizes. You’ll drain the track too.",
     flow: "Flow",
     slope: "Slope",
     diameter: "Commercial diameter",

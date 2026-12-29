@@ -2,11 +2,21 @@ import Link from "next/link";
 import { content, LINKS, REPOS, type Lang } from "@/lib/content";
 import { AgentTrace } from "./AgentTrace";
 import { PipeSizer } from "./PipeSizer";
+import { LineMap, type Station } from "./LineMap";
 import { Road } from "./Road";
 
 export function Portfolio({ lang }: { lang: Lang }) {
   const t = content[lang];
   const other: Lang = lang === "es" ? "en" : "es";
+  const slug = (name: string) => name.toLowerCase().replace(/\s+/g, "-");
+  const stations: Station[] = [
+    { id: "inicio", name: t.line.start },
+    { id: "agente", name: "IA-seguros" },
+    { id: "racional", name: "Racional API" },
+    ...t.more.items.map((p) => ({ id: slug(p.name), name: p.name })),
+    { id: "recorrido", name: t.nav.path },
+    { id: "contacto", name: t.nav.contact },
+  ];
 
   return (
     <>
@@ -14,7 +24,7 @@ export function Portfolio({ lang }: { lang: Lang }) {
       <a className="skip" href="#agente">{t.skip}</a>
       <Link className="language" href={other === "en" ? "/en/" : "/"} lang={other} hrefLang={other}>{t.switchTo}</Link>
 
-      <header className="stop hero">
+      <header className="stop hero" id="inicio" data-station={t.line.start}>
         <div className="sign">
           <h1><span>Francisco</span> <span>Diaz Malbran</span></h1>
           <p className="claim">{t.hero.claim}</p>
@@ -28,7 +38,7 @@ export function Portfolio({ lang }: { lang: Lang }) {
       </header>
 
       <main>
-        <section className="stop right" id="agente">
+        <section className="stop right" id="agente" data-station="IA-seguros">
           <div className="sign">
             <h2>{t.agent.title}</h2>
             <p>{t.agent.text}</p>
@@ -50,7 +60,7 @@ export function Portfolio({ lang }: { lang: Lang }) {
           </div>
         </section>
 
-        <section className="stop" id="racional">
+        <section className="stop" id="racional" data-station="Racional API">
           <div className="sign">
             <h2>{t.pipe.title}</h2>
             <p>{t.pipe.text}</p>
@@ -62,7 +72,7 @@ export function Portfolio({ lang }: { lang: Lang }) {
 
         <section className="more">
           {t.more.items.map((p, i) => (
-            <div key={p.name} className={`stop minor ${i % 2 ? "" : "right"}`}>
+            <div key={p.name} id={slug(p.name)} data-station={p.name} className={`stop minor ${i % 2 ? "" : "right"}`}>
               {i === 0 && <h2 className="sign plate">{t.more.title}</h2>}
               <article className="sign">
                 <h3>{p.name}</h3>
@@ -74,7 +84,7 @@ export function Portfolio({ lang }: { lang: Lang }) {
           ))}
         </section>
 
-        <section className="stop" id="recorrido">
+        <section className="stop" id="recorrido" data-station={t.nav.path}>
           <div className="sign">
             <h2>{t.path.title}</h2>
             <ol className="path">
@@ -97,7 +107,7 @@ export function Portfolio({ lang }: { lang: Lang }) {
         </section>
       </main>
 
-      <footer className="stop right" id="contacto">
+      <footer className="stop right" id="contacto" data-station={t.nav.contact}>
         <div className="sign">
           <h2>{t.contact.title}</h2>
           <p>{t.contact.text}</p>
@@ -108,6 +118,7 @@ export function Portfolio({ lang }: { lang: Lang }) {
           </p>
         </div>
       </footer>
+      <LineMap label={t.line.label} stations={stations} />
     </>
   );
 }

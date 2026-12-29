@@ -1,11 +1,12 @@
-/* Toda la página es una ruta: el fondo es la escena 3D y el contenido son sus carteles. */
+/* Toda la página es una línea de tren: el fondo es la escena 3D y el contenido son los carteles de cada estación. */
 :root {
-  --green: #005c3c;
-  --deep: #00452d;
+  --board: #14304f;
+  --deep: #0c213a;
   --yellow: #ffc820;
   --ink: #15171a;
   --gutter: clamp(1rem, 3.5vw, 3.5rem);
-  --gap: 17rem;
+  --gap: 19rem;
+  --bar: 3.4rem;
 }
 
 * { box-sizing: border-box; }
@@ -58,8 +59,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   position: relative;
   padding: clamp(1.5rem, 3.2vw, 2.75rem);
   border-radius: 24px;
-  background: var(--green);
-  box-shadow: inset 0 0 0 7px var(--green), inset 0 0 0 11px #fff, 0 18px 30px rgb(20 30 10 / 0.35);
+  background: var(--board);
+  box-shadow: inset 0 0 0 7px var(--board), inset 0 0 0 11px #fff, 0 18px 30px rgb(20 30 10 / 0.35);
 }
 .sign > * + * { margin-top: 1.1rem; }
 /* Las patas del cartel */
@@ -82,8 +83,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   right: var(--gutter);
   padding: 0.5rem 0.9rem 0.4rem;
   border-radius: 10px;
-  background: var(--green);
-  box-shadow: inset 0 0 0 3px var(--green), inset 0 0 0 5px #fff;
+  background: var(--board);
+  box-shadow: inset 0 0 0 3px var(--board), inset 0 0 0 5px #fff;
   font-weight: 800;
   line-height: 1.3;
   text-decoration: none;
@@ -100,6 +101,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .button:hover, .trace button:hover { background: var(--yellow); color: var(--ink); }
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+
+/* Mapa de la línea */
+.line { position: fixed; z-index: 3; inset: auto 0 0; height: var(--bar); background: #fff; color: var(--board); box-shadow: 0 -4px 16px rgb(12 33 58 / 0.25); }
+.line ol { position: relative; display: grid; grid-template-columns: repeat(var(--stops), 1fr); height: 100%; max-width: 76rem; margin: auto; }
+/* El recorrido completo y, encima, lo que ya se anduvo */
+.line ol::before, .line ol::after { content: ""; position: absolute; top: 1.05rem; left: calc(50% / var(--stops)); height: 5px; margin-top: -2.5px; border-radius: 3px; background: #c3ced9; width: calc(100% - 100% / var(--stops)); }
+.line ol::after { background: #c9252b; width: calc(100% / var(--stops) * var(--at, 0)); }
+.line a { position: relative; z-index: 1; display: grid; justify-items: center; align-content: start; height: 100%; padding-top: calc(1.05rem - 9px); text-decoration: none; font-size: 0.9rem; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.line a::before { content: ""; width: 18px; height: 18px; margin-bottom: 0.3rem; border: 4px solid #8c9cad; border-radius: 50%; background: #fff; }
+.line li[data-done] a::before { border-color: #c9252b; }
+.line a[aria-current]::before { background: #c9252b; }
+.line a[aria-current] { font-weight: 900; }
+.line a:hover span { text-decoration: underline; }
+.line a:focus-visible { outline-color: var(--board); outline-offset: -4px; }
 
 /* Portada */
 .hero { padding-top: 4.75rem; }
@@ -121,8 +136,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .step .who { display: block; font-size: 0.9rem; font-weight: 800; line-height: 1.4; }
 .step .what { display: block; overflow-wrap: anywhere; line-height: 1.42; }
 .step.ask, .step.answer { padding: 0.75rem 1rem; border-radius: 10px; }
-.step.ask { background: #dfeee4; margin-right: 10%; }
-.step.answer { background: var(--green); color: #fff; margin-left: 10%; }
+.step.ask { background: #e1eaf4; margin-right: 10%; }
+.step.answer { background: var(--board); color: #fff; margin-left: 10%; }
 .step.call, .step.result { padding-left: 1rem; font-size: 1rem; }
 .step.call { font-family: var(--mono), monospace; font-size: 0.93rem; }
 .trace figcaption { padding-top: 0.9rem; font-size: 0.93rem; line-height: 1.45; }
@@ -143,7 +158,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .controls label { display: flex; justify-content: space-between; margin-top: 0.9rem; font-weight: 800; }
 .controls output { font-variant-numeric: tabular-nums; }
 .controls input { width: 100%; height: 2rem; margin: 0; accent-color: var(--yellow); cursor: pointer; }
-.controls dl { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem 1.75rem; margin: 0.9rem 0 0.75rem; }
+.controls dl { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1.75rem; margin: 0.9rem 0 0.75rem; }
 .controls dt { font-size: 0.95rem; }
 .controls dd { font-size: 1.4rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .controls .big { flex-basis: 100%; }
@@ -161,8 +176,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .where { font-weight: 800; margin-top: 0.3rem; }
 .stack { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem 2rem; }
 
-/* Contacto: queda lugar abajo para que el auto estacione */
-footer.stop { margin-bottom: 44svh; }
+/* Contacto: queda lugar abajo para la estación terminal */
+footer.stop { margin-bottom: calc(44svh + var(--bar)); }
 footer .sign { container-type: inline-size; }
 .mail { display: block; font-size: 9.3cqw; font-weight: 900; letter-spacing: -0.035em; line-height: 1.2; text-decoration-thickness: 0.06em; }
 
@@ -170,9 +185,18 @@ footer .sign { container-type: inline-size; }
   :root { --gap: 24rem; }
   .stop { width: min(55vw, 46rem); }
   .stop.right { margin-left: auto; }
-  .stop.minor { width: min(44vw, 34rem); }
-  .hero { padding-top: 0; min-height: calc(100svh - 6rem); display: grid; align-content: center; margin-bottom: 14rem; }
+  .stop.minor { width: min(44vw, 34rem); scroll-margin-top: 28svh; }
+  .hero { padding-top: 0; min-height: calc(100svh - 6rem - var(--bar)); display: grid; align-content: center; margin-bottom: 14rem; }
   .sizer { grid-template-columns: 11rem 1fr; }
+}
+@media (max-width: 59.99rem) {
+  /* Al saltar a una parada se ve el tren en la estación, arriba del cartel */
+  main .stop { scroll-margin-top: 17rem; }
+  /* Sin lugar para todos los nombres: solo el de la parada actual */
+  .line a span { visibility: hidden; width: 0; }
+  .line a[aria-current] span { visibility: visible; display: flex; justify-content: center; }
+  .line li:first-child a[aria-current] span { justify-content: flex-start; margin-left: -18px; }
+  .line li:last-child a[aria-current] span { justify-content: flex-end; margin-right: -18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
