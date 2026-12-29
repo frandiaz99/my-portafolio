@@ -6,13 +6,15 @@
   --green: #006b47;
   --red: #c8202f;
   --asphalt: #2a2d32;
+  --trip: 128px;
   --gutter: clamp(1.1rem, 4vw, 4rem);
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+html { scroll-behavior: smooth; scroll-padding-bottom: var(--trip); -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
+  padding-bottom: var(--trip);
   background: var(--yellow);
   color: var(--ink);
   font: 500 1.125rem/1.55 var(--sans), system-ui, sans-serif;
@@ -52,7 +54,7 @@ section, footer { padding: clamp(4rem, 9vw, 8rem) var(--gutter); }
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 
 /* Portada */
-.hero { position: relative; min-height: 100svh; display: flex; flex-direction: column; }
+.hero { position: relative; min-height: calc(100svh - var(--trip)); display: flex; flex-direction: column; }
 .hero nav {
   position: absolute;
   inset: 0 0 auto;
@@ -72,7 +74,7 @@ section, footer { padding: clamp(4rem, 9vw, 8rem) var(--gutter); }
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  padding: 9rem var(--gutter) 0;
+  padding: 6.5rem var(--gutter) 0;
 }
 .hail canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .hail-note { margin-top: 0.8rem; max-width: 25rem; font-size: 1rem; line-height: 1.4; }
@@ -86,7 +88,7 @@ section, footer { padding: clamp(4rem, 9vw, 8rem) var(--gutter); }
 }
 .hail-note button:hover { text-decoration: underline; }
 .hail h1 {
-  font-size: min(15.2vw, 15rem);
+  font-size: min(15.2vw, 15rem, 23svh);
   font-weight: 900;
   line-height: 0.84;
   letter-spacing: -0.045em;
@@ -98,7 +100,7 @@ section, footer { padding: clamp(4rem, 9vw, 8rem) var(--gutter); }
   display: grid;
   grid-template-columns: 1.25fr 1fr;
   gap: 1.5rem clamp(2rem, 6vw, 6rem);
-  padding: 1.25rem var(--gutter) clamp(2rem, 4vw, 3.5rem);
+  padding: 1.25rem var(--gutter) 1.5rem;
 }
 .claim { font-size: clamp(1.6rem, 3.1vw, 2.75rem); font-weight: 800; line-height: 1.12; letter-spacing: -0.02em; text-wrap: balance; }
 .intro .actions { margin-top: 1.1rem; }
@@ -189,7 +191,7 @@ section, footer { padding: clamp(4rem, 9vw, 8rem) var(--gutter); }
 .sign svg { width: 6.5rem; }
 .sign h3 { font-size: clamp(1.7rem, 2.6vw, 2.3rem); font-weight: 900; line-height: 1.05; letter-spacing: -0.02em; }
 .sign a { margin-top: auto; padding: 0.4rem 0; align-self: start; font-weight: 800; }
-.sign:hover { animation: swing 0.9s ease-out; }
+.sign:hover, .sign[data-near] { animation: swing 0.9s ease-out; }
 @keyframes swing { 20% { transform: rotate(1.8deg); } 45% { transform: rotate(-1.2deg); } 70% { transform: rotate(0.6deg); } }
 
 /* Recorrido: la ruta */
@@ -221,6 +223,92 @@ footer > p { margin-top: 1rem; font-size: 1.25rem; }
   text-decoration-thickness: 0.07em;
 }
 
+/* El viaje: ruta fija abajo, con el color de la sección que tiene encima */
+.trip {
+  --land: var(--yellow);
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 5;
+  height: var(--trip);
+  background: var(--land);
+  pointer-events: none;
+}
+.trip[data-land="agent"] { --land: var(--blue); }
+.trip[data-land="pipe"] { --land: var(--green); }
+.trip[data-land="more"] { --land: #fff; }
+.trip[data-land="path"] { --land: var(--asphalt); }
+.scene { position: absolute; left: 0; bottom: 0; width: 100%; height: 128px; transform-origin: 0 100%; overflow-x: clip; }
+.scene canvas { position: absolute; left: 0; bottom: 0; width: 100%; height: 218px; }
+.world { position: absolute; inset: 0 auto 0 0; width: 0; }
+.road { position: absolute; inset: 88px 0 0; background: var(--ink); border-top: 4px solid #fff; overflow: hidden; }
+.dashes { position: absolute; top: 15px; left: 0; width: calc(100% + 72px); height: 5px; background: repeating-linear-gradient(90deg, var(--yellow) 0 40px, transparent 40px 72px); }
+.car { position: absolute; left: 0; top: 26px; }
+.car svg { display: block; overflow: visible; }
+.car-body { transform-origin: 75px 60px; }
+.beam { opacity: 0; transition: opacity 0.4s; }
+.trip[data-land="path"] .beam { opacity: 0.45; }
+.dent, .shell.bad { opacity: 0; }
+.car:not([data-dent="0"]) .d1, .car[data-dent="2"] .d2, .car[data-dent="3"] .dent, .car[data-dent="3"] .shell.bad { opacity: 1; }
+.car[data-dent="3"] .shell.ok { opacity: 0; }
+.bubble {
+  position: absolute;
+  left: 84px;
+  bottom: 112px;
+  padding: 0.45rem 0.8rem 0.35rem;
+  border: 3px solid var(--ink);
+  border-radius: 14px 14px 14px 2px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(8px) scale(0.9);
+  transform-origin: 0 100%;
+  transition: opacity 0.2s, transform 0.2s;
+}
+.bubble::after { content: ""; position: absolute; left: 8px; top: 100%; width: 3px; height: 42px; background: var(--ink); }
+.car[data-says] .bubble { opacity: 1; transform: none; }
+.post { position: absolute; bottom: 40px; padding-bottom: 32px; color: #fff; }
+.post::before { content: ""; position: absolute; left: 50%; bottom: 0; width: 6px; height: 40px; margin-left: -3px; background: #9aa1aa; border: 1.5px solid var(--ink); }
+.post b {
+  position: relative;
+  display: block;
+  padding: 0.5rem 0.9rem 0.35rem;
+  border: 3px solid currentColor;
+  border-radius: 9px;
+  outline: 3px solid var(--ink);
+  background: var(--blue);
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.post.green b { background: var(--green); }
+.post.red b { background: var(--red); }
+.post.yellow { color: var(--ink); }
+.post.yellow b { background: var(--yellow); outline-color: #fff; }
+.post.parking b { width: 48px; height: 48px; padding: 6px 0 0; border-radius: 50%; font-size: 1.7rem; text-align: center; }
+.tree { position: absolute; bottom: 40px; }
+.cathedral { position: absolute; bottom: 40px; width: 118px; }
+.flood {
+  position: absolute;
+  bottom: 14px;
+  width: 560px;
+  height: 44px;
+  border-radius: 50% 50% 12px 12px / 22% 22% 12px 12px;
+  background: #3d8bfd;
+  opacity: 0.82;
+  border-top: 4px solid #cfe9ff;
+  transform-origin: 50% 100%;
+  transition: transform 1.8s ease-in, opacity 0.5s 1.5s;
+}
+.trip[data-drained] .flood { transform: scale(0.2, 0); opacity: 0; }
+
+@media (max-width: 639.98px) {
+  :root { --trip: 92px; }
+  .scene { transform: scale(0.72); }
+}
 @media (max-width: 60rem) {
   .agent, .sizer, .pipe .copy, .intro { grid-template-columns: minmax(0, 1fr); }
   .more ul { grid-template-columns: minmax(0, 1fr); }

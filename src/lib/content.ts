@@ -33,6 +33,7 @@ const es = {
     hail: "Sí, eso es granizo. Mi proyecto principal te dice si el seguro lo cubre.",
     pause: "Parar el granizo",
     play: "Que siga el granizo",
+    notCovered: "Terceros completo: no me lo cubren.",
   },
   agent: {
     title: "¿Me cubren el granizo?",
@@ -66,7 +67,7 @@ const es = {
     text: "Racional API calcula redes de desagüe pluvial. Reescribí en Python un programa de los años 80 y da los mismos resultados que el original en dos redes reales, de 99 y 41 nodos.",
     code: "Ver el código de Racional API",
     stack: "Python, FastAPI, Pydantic, Docker, GitHub Actions",
-    try: "Probá el cálculo: cambiá el caudal o la pendiente y el caño se redimensiona.",
+    try: "Probá el cálculo: cambiá el caudal o la pendiente y el caño se redimensiona. De paso, desagotás la calle.",
     flow: "Caudal",
     slope: "Pendiente",
     diameter: "Diámetro comercial",
@@ -155,6 +156,7 @@ const en: Content = {
     hail: "Yes, that’s hail. My main project tells you if your insurance covers it.",
     pause: "Stop the hail",
     play: "Bring back the hail",
+    notCovered: "Third-party plan: not covered.",
   },
   agent: {
     title: "Am I covered for hail?",
@@ -188,7 +190,7 @@ const en: Content = {
     text: "Racional API sizes storm drain networks. I rewrote a 1980s program in Python, and it matches the original’s results on two real networks of 99 and 41 nodes.",
     code: "See the Racional API code",
     stack: "Python, FastAPI, Pydantic, Docker, GitHub Actions",
-    try: "Try the calculation: change the flow or the slope and the pipe resizes.",
+    try: "Try the calculation: change the flow or the slope and the pipe resizes. You’ll drain the street too.",
     flow: "Flow",
     slope: "Slope",
     diameter: "Commercial diameter",

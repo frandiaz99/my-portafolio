@@ -8,6 +8,11 @@ export function PipeSizer({ t, lang }: { t: Content["pipe"]; lang: Lang }) {
   const [q, setQ] = useState(0.8);
   const [slope, setSlope] = useState(2);
   const { diameter, velocity, depth } = sizePipe(q, slope);
+  // La ruta escucha este evento para desagotar la calle.
+  const change = (set: (n: number) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    set(+e.target.value);
+    window.dispatchEvent(new Event("pipe-change"));
+  };
   const num = (n: number, digits: number) =>
     n.toLocaleString(lang === "es" ? "es-AR" : "en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
@@ -34,11 +39,11 @@ export function PipeSizer({ t, lang }: { t: Content["pipe"]; lang: Lang }) {
         <label htmlFor="flow">
           {t.flow} <output htmlFor="flow">{num(q, 1)} m³/s</output>
         </label>
-        <input id="flow" type="range" min="0.1" max="4" step="0.1" value={q} onChange={(e) => setQ(+e.target.value)} />
+        <input id="flow" type="range" min="0.1" max="4" step="0.1" value={q} onChange={change(setQ)} />
         <label htmlFor="slope">
           {t.slope} <output htmlFor="slope">{num(slope, 1)} ‰</output>
         </label>
-        <input id="slope" type="range" min="0.5" max="20" step="0.5" value={slope} onChange={(e) => setSlope(+e.target.value)} />
+        <input id="slope" type="range" min="0.5" max="20" step="0.5" value={slope} onChange={change(setSlope)} />
         <dl aria-live="polite">
           <div className="big"><dt>{t.diameter}</dt><dd>{num(diameter, 2)} m</dd></div>
           <div><dt>{t.speed}</dt><dd>{num(velocity, 2)} m/s</dd></div>

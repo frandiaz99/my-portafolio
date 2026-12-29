@@ -3,6 +3,7 @@ import { content, LINKS, REPOS, type Lang, type Project } from "@/lib/content";
 import { AgentTrace } from "./AgentTrace";
 import { HailName } from "./HailName";
 import { PipeSizer } from "./PipeSizer";
+import { RoadTrip } from "./RoadTrip";
 
 const pictograms: Record<Project["sign"], React.ReactNode> = {
   camera: (
@@ -141,6 +142,11 @@ export function Portfolio({ lang }: { lang: Lang }) {
           <a className="button" href={LINKS.github}>GitHub</a>
         </p>
       </footer>
+
+      <RoadTrip
+        notCovered={t.hero.notCovered}
+        signs={["IA-seguros", "Racional API", ...t.more.items.map((p) => p.name)]}
+      />
     </>
   );
 }
