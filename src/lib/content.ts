@@ -14,7 +14,6 @@ export type Project = {
   text: string;
   stack: string;
   url: string;
-  sign: "camera" | "quote" | "pin";
 };
 
 const es = {
@@ -28,11 +27,6 @@ const es = {
     claim: "Construyo agentes de IA y mido si funcionan.",
     detail:
       "AI Engineer junior y desarrollador full stack en La Plata, Argentina. Agentes con LLM, RAG y APIs en Python, con evaluaciones y tests.",
-    cta: "Ver proyectos",
-    email: "Escribirme",
-    hail: "Sí, eso es granizo. Mi proyecto principal te dice si el seguro lo cubre.",
-    pause: "Parar el granizo",
-    play: "Que siga el granizo",
     notCovered: "Terceros completo: no me lo cubren.",
   },
   agent: {
@@ -84,21 +78,18 @@ const es = {
         text: "Le sacás una foto a lo que se rompió. Claude diagnostica qué pasa y qué tan urgente es, y te ordena los profesionales más convenientes de tu zona. Prototipo.",
         stack: "TypeScript, Claude API, Zod",
         url: repo("ArreglaYa"),
-        sign: "camera",
       },
       {
         name: "Mis Presupuestos",
         text: "Clientes, presupuestos en PDF y pagos parciales para trabajadores independientes. Tiene un modo demo para probarlo sin crear una cuenta.",
         stack: "Next.js, Supabase, Vitest, Playwright",
         url: repo("mispresupuestos"),
-        sign: "quote",
       },
       {
         name: "Plancito",
         text: "App Android para anotar con amigos los lugares a los que quieren ir. Los grupos se actualizan en vivo y, si nadie decide, elige uno al azar.",
         stack: "Kotlin, Jetpack Compose, Supabase",
         url: repo("leira-app"),
-        sign: "pin",
       },
     ] as Project[],
   },
@@ -151,11 +142,6 @@ const en: Content = {
     claim: "I build AI agents and measure whether they work.",
     detail:
       "Junior AI engineer and full stack developer in La Plata, Argentina. LLM agents, RAG and Python APIs, with evals and tests.",
-    cta: "See projects",
-    email: "Email me",
-    hail: "Yes, that’s hail. My main project tells you if your insurance covers it.",
-    pause: "Stop the hail",
-    play: "Bring back the hail",
     notCovered: "Third-party plan: not covered.",
   },
   agent: {
@@ -207,21 +193,18 @@ const en: Content = {
         text: "Take a photo of something broken. Claude diagnoses what’s wrong and how urgent it is, then ranks the best-placed professionals near you. Prototype.",
         stack: "TypeScript, Claude API, Zod",
         url: repo("ArreglaYa"),
-        sign: "camera",
       },
       {
         name: "Mis Presupuestos",
         text: "Clients, PDF quotes and partial payments for freelancers. It has a demo mode, so you can try it without an account.",
         stack: "Next.js, Supabase, Vitest, Playwright",
         url: repo("mispresupuestos"),
-        sign: "quote",
       },
       {
         name: "Plancito",
         text: "Android app to list the places you want to visit with friends. Groups update live and, if nobody can decide, it picks one at random.",
         stack: "Kotlin, Jetpack Compose, Supabase",
         url: repo("leira-app"),
-        sign: "pin",
       },
     ],
   },
