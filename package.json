@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "models": "node scripts/pack-models.mjs"
   },
   "dependencies": {
     "next": "15.5.31",
@@ -18,6 +19,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.170.0",
+    "pngjs": "^7.0.0",
     "typescript": "^5"
   },
   "overrides": {

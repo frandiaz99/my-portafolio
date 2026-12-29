@@ -15,6 +15,7 @@ npm run typecheck
 - `src/lib/manning.ts`: cálculo de caños, portado de [Racional API](https://github.com/frandiaz99/vialidad_grafo).
 - `src/lib/world.ts`: la escena 3D (Three.js). La ruta se dibuja según la posición de los carteles (`.stop`) en la página.
 - `src/lib/car.ts`: el auto, modelado en código.
+- `models/`: casas, edificios y vehículos de [Kenney](https://kenney.nl) (CC0). Para sumar o cambiar modelos, poné el `.glb` en su carpeta y corré `npm run models`, que los junta en `src/lib/city.bin`.
 - `src/components/`: los carteles, la consulta de IA-seguros y el calculador.
 
 Cada push a `main` publica el sitio con GitHub Actions.

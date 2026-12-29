@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { makeCar } from "./car";
+import { loadCity, type Kit, type Piece } from "./city";
 
 // La cámara es ortográfica y 1 unidad = 1 px: el mundo queda pegado al scroll y la
 // ruta se dibuja según dónde estén los carteles (.stop) en la página.
@@ -68,6 +69,21 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
   let bits: Drop[] = [];
   const ice = new THREE.Color("#ffffff");
   const splash = new THREE.Color("#9fd0ff");
+
+  // Modelos de la ciudad: llegan después y entonces se rearma el paisaje.
+  let kit: Kit | undefined;
+  const cityMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const windowMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: "#ffc766", emissiveIntensity: 0 });
+  const lampMat = new THREE.MeshLambertMaterial({ color: "#f4f1e4", emissive: "#ffd98a", emissiveIntensity: 0 });
+  const halo = document.createElement("canvas");
+  halo.width = halo.height = 64;
+  const hc = halo.getContext("2d")!;
+  const fade = hc.createRadialGradient(32, 32, 0, 32, 32, 32);
+  fade.addColorStop(0, "#fff");
+  fade.addColorStop(1, "#fff0");
+  hc.fillStyle = fade;
+  hc.fillRect(0, 0, 64, 64);
+  const glowMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(halo), color: "#ffd27a", transparent: true, opacity: 0, depthWrite: false });
 
   let land = new THREE.Group();
   scene.add(land);
@@ -185,14 +201,20 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
       return m;
     };
 
-    const catY = box(document.querySelector("#recorrido")!).bottom + (wide ? 270 : 150);
+    // El campo termina en un pueblo y el pueblo en la ciudad, con la catedral al final.
+    const townAt = box(document.querySelectorAll(".more .stop")[1]).top;
+    const cityAt = box(document.querySelector("#recorrido")!).top - (wide ? 200 : 130);
+    const catY = docH - S * 1.4;
     const catRight = vw - roadX(catY) > roadX(catY);
-    const catX = wide ? vw * 0.13 : catRight ? vw - S * 1.7 : S * 1.7;
+    const catX = wide ? (roadX(catY) + roadW / 2 + vw) / 2 : catRight ? vw - S * 1.9 : S * 1.9;
+    const parkSide = roadX(parkAt) > vw / 2 ? -1 : 1;
+    const parkX = roadX(parkAt) + parkSide * (roadW / 2 + S * 0.75);
+    const taken: { x: number; y: number; r: number }[] = [];
     const rnd = seeded(77);
     const from = -vh, to = docH + vh;
 
     // Lotes sembrados
-    for (let y = from; y < to; y += 330) {
+    for (let y = from; y < townAt; y += 330) {
       const w = 260 + rnd() * 500, h = 260 + rnd() * 260;
       const lot = put(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), lambert(["#93ad50", "#b9c46a", "#c6bb62", "#86a04d"][Math.floor(rnd() * 4)]));
       lot.position.set(rnd() * vw, 0.5, Z(y + rnd() * 100));
@@ -200,7 +222,8 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
     }
 
     const half = roadW / 2;
-    put(ribbon(from, to, -half - S * 0.35, half + S * 0.35, 1), lambert("#c9b78a"));
+    put(ribbon(from, cityAt + S * 3, -half - S * 0.35, half + S * 0.35, 0.55), lambert("#c9b78a"));
+    if (kit) put(ribbon(cityAt + S * 2.2, to, -half - S * 0.6, half + S * 0.6, 1.2), lambert("#cdc8b8"));
     put(ribbon(from, to, -half, half, 2), lambert("#3d4046"));
     for (const s of [-1, 1]) put(ribbon(from, to, s * (half - S * 0.16) - S * 0.04, s * (half - S * 0.16) + S * 0.04, 3), lambert("#f4f4ee"));
     const dash = S * 0.95;
@@ -213,12 +236,13 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
       for (const yy of [y + r * 0.5, y, y - S, y - S * 2]) {
         if (Math.abs(x - roadX(yy)) / Math.hypot(1, slope(yy)) < half + r * 0.8 + S * 0.3) return false;
       }
-      if (Math.abs(x - catX) < S * 2.4 && y > catY - S * 4 && y < catY + S * 3) return false;
+      if (Math.abs(x - catX) < S * 2.4 && y > catY - S * 4.5) return false;
+      if (y > cityAt - r || taken.some((t) => Math.hypot(x - t.x, (y - t.y) / SIN) < t.r + r)) return false;
       return !signs.some((s) => x > s.left - r && x < s.right + r && y > s.top - 10 && y < s.bottom + r * 2);
     };
-    const spots = (every: number, r: number) => {
+    const spots = (every: number, r: number, until = to) => {
       const out: { x: number; y: number; k: number; a: number }[] = [];
-      for (let y = from; y < to; y += every) {
+      for (let y = from; y < until; y += every) {
         const x = rnd() * (vw + 80) - 40, yy = y + rnd() * every, k = 0.75 + rnd() * 0.6, a = rnd() * 6.28;
         if (clear(x, yy, r)) out.push({ x, y: yy, k, a });
       }
@@ -239,18 +263,142 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
       mesh.frustumCulled = false;
       land.add(mesh);
     };
-    const round = spots(wide ? 55 : 45, S * 0.9);
+    type Place = { x: number; y: number; a: number; k: number; tint?: string };
+    const placed = new Map<Piece, Place[]>();
+    const place = (piece: Piece, p: Place) => {
+      placed.set(piece, [...(placed.get(piece) ?? []), p]);
+    };
+    const pick = <T,>(list: T[]) => list[Math.floor(rnd() * list.length)];
+    /** ¿Entra sin pisar la ruta ni taparla con su altura? */
+    const offRoad = (x: number, y: number, w: number, d: number, h: number) => {
+      for (let yy = y - d * SIN - h * COS; yy <= y + d * SIN; yy += 12) {
+        if (Math.abs(x - roadX(yy)) / Math.hypot(1, slope(yy)) < half + w + S * 0.25) return false;
+      }
+      return true;
+    };
+    const WALLS = ["#ffffff", "#fff0d2", "#ffe0c4", "#e6eff5", "#fbe7b0", "#f5d6cc"];
+    const trees: ReturnType<typeof spots> = [];
+    const lamps: ReturnType<typeof spots> = [];
+    if (kit) {
+      const { houses, blocks, cars, tractor } = kit;
+
+      // Pueblo: casas a los dos lados, mirando a la ruta
+      let n = 0;
+      for (let step = 0; townAt + step * S * 0.55 < cityAt - S * 1.2; step++) {
+        const y = townAt + step * S * 0.55, s = step % 2 ? 1 : -1, m = slope(y), len = Math.hypot(1, m);
+        const parked = n % 4 === 3;
+        const off = s * (half + S * (parked ? 1.15 : 2.05));
+        const x = roadX(y) + off / len, yy = y - ((off * m) / len) * SIN;
+        const piece = pick(parked ? cars : houses);
+        const k = parked ? 0.8 : 1.75, r = S * (parked ? 0.8 : 1.3);
+        if (!offRoad(x, yy, parked ? S * 0.65 : S * 1.1, r, piece.size[1] * k * S)) continue;
+        if (signs.some((b) => x > b.left - r && x < b.right + r && yy > b.top - 20 && yy < b.bottom + r * 2.2)) continue;
+        if (taken.some((t) => Math.hypot(x - t.x, (yy - t.y) / SIN) < t.r + r)) continue;
+        taken.push({ x, y: yy, r });
+        n++;
+        place(piece, { x, y: yy, k, a: Math.atan(m) + (parked ? (s > 0 ? Math.PI : 0) : (-s * Math.PI) / 2), tint: parked ? undefined : pick(WALLS) });
+      }
+      spots(800, S * 1.4, townAt).forEach((p) => {
+        taken.push({ x: p.x, y: p.y, r: S * 1.4 });
+        place(tractor, { ...p, k: 0.95 });
+      });
+
+      // Ciudad: manzanas en cuadrícula que la avenida corta en diagonal
+      const cell = S * 7.2, side = S * 5.4, z0 = Z(cityAt), z1 = Z(to);
+      const streets = put(new THREE.PlaneGeometry(vw + 400, z1 - z0).rotateX(-Math.PI / 2), lambert("#55585e"));
+      streets.position.set(vw / 2, 0.6, (z0 + z1) / 2);
+      const paving = lambert("#cdc8b8"), lawn = lambert("#8cab58");
+      const plaza = { x: catX, half: wide ? S * 4.6 : S * 2.3, top: catY - S * 4.2 };
+      const inPlaza = (x: number, y: number, r: number) => Math.abs(x - plaza.x) < plaza.half + r && y > plaza.top - r;
+      const flat = (w: number, d: number, x: number, z: number, h: number, mat: THREE.Material, turn = 0) => {
+        put(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).rotateY(turn), mat).position.set(x, h, z);
+      };
+      const x0 = roadX(cityAt) + S * 4.35;
+      for (let cx = x0 - Math.ceil((x0 + cell) / cell) * cell; cx < vw + cell; cx += cell) {
+        for (let cz = z0 + S * 0.9 + side / 2; cz < z1; cz += cell) {
+          flat(side, side, cx, cz, 0.75, paving);
+          flat(side * 0.86, side * 0.86, cx, cz, 0.85, lawn);
+          for (const row of [-1, 1]) {
+            const z = cz + row * S * 1.35, y = z * SIN, a = row > 0 ? 0 : Math.PI;
+            const build1 = (piece: Piece, x: number, room: number) => {
+              const k = Math.min(2.2, room / 2 / piece.size[0], 1.3 / piece.size[2]);
+              const w = piece.size[0] * k * S, d = piece.size[2] * k * S, h = piece.size[1] * k * S;
+              if (!offRoad(x, y, w, d, h) || inPlaza(x, y, d)) return false;
+              if (Math.abs(x - parkX) < w + S * 0.8 && y > parkAt - S * 2 && y - h * COS < parkAt + S * 2) return false; // deja ver la "E"
+              // Lo que queda entero detrás de un cartel no se dibuja.
+              if (!signs.some((b) => x - w > b.left && x + w < b.right && y - d - h * COS > b.top && y + d < b.bottom)) place(piece, { x, y, k, a, tint: pick(WALLS) });
+              return true;
+            };
+            const big = blocks.filter((p) => p.size[0] > 0.7), small = blocks.filter((p) => p.size[0] <= 0.7);
+            if (rnd() < 0.35 && build1(pick(big), cx, 4.9)) continue;
+            for (const col of [-1, 1]) {
+              const x = cx + col * S * 1.35;
+              if (!build1(pick(rnd() < 0.3 ? houses : small), x, 2.5) && offRoad(x, y, S * 0.8, S * 0.8, S * 2.4) && !inPlaza(x, y, S)) {
+                trees.push({ x, y, k: 0.9 + rnd() * 0.3, a: rnd() * 6 });
+              }
+            }
+          }
+          // Autos estacionados en las calles que cruzan
+          for (const [x, z, a] of [[cx + side / 2 + S * 0.9, cz + (rnd() - 0.5) * S * 3, 0], [cx + (rnd() - 0.5) * S * 3, cz + side / 2 + S * 0.9, Math.PI / 2]]) {
+            const y = z * SIN;
+            if (rnd() < 0.7 && offRoad(x, y, a ? S * 1.2 : S * 0.6, S, S) && !inPlaza(x, y, S)) place(pick(cars), { x, y, k: 0.8, a: a + (rnd() < 0.5 ? Math.PI : 0) });
+          }
+        }
+      }
+      // Plaza con senderos en diagonal, como las de La Plata
+      const pTop = Z(plaza.top), pMid = (pTop + z1) / 2;
+      flat(plaza.half * 2 + S * 0.7, z1 - pTop + S * 0.7, plaza.x, pMid, 0.9, paving);
+      flat(plaza.half * 2, z1 - pTop, plaza.x, pMid, 0.95, lawn);
+      const cross = Z(catY) - S * 0.6;
+      const path = lambert("#ddd2b6");
+      flat(S * 3.4, S * 4.4, plaza.x, cross, 0.97, path);
+      for (const turn of [-1, 1]) flat(S * 0.55, plaza.half * 2, plaza.x, cross, 0.96, path, (turn * Math.PI) / 4);
+
+      // Faroles
+      n = 0;
+      for (let y = townAt; y < to; y += S * 2.6) {
+        const m = slope(y), len = Math.hypot(1, m), off = (n++ % 2 ? 1 : -1) * (half + S * 0.42);
+        const lamp = { x: roadX(y) + off / len, y: y - ((off * m) / len) * SIN, k: 1, a: 0 };
+        if (Math.abs(lamp.y - parkAt) > S * 1.8) lamps.push(lamp); // sin tapar el cartel de estacionar
+      }
+      placed.forEach((list, piece) => {
+        const mesh = new THREE.InstancedMesh(piece.geo, [cityMat, windowMat], list.length);
+        const tint = new THREE.Color();
+        list.forEach((p, i) => {
+          dummy.position.set(p.x, 1.5, Z(p.y));
+          dummy.rotation.y = p.a;
+          dummy.scale.setScalar(S * p.k);
+          dummy.updateMatrix();
+          mesh.setMatrixAt(i, dummy.matrix);
+          mesh.setColorAt(i, tint.set(p.tint ?? "#ffffff"));
+        });
+        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
+        land.add(mesh);
+      });
+      scatter(new THREE.CylinderGeometry(0.04, 0.06, 2, 6).translate(0, 1, 0), "#7d858c", lamps);
+      const instanced = (geo: THREE.BufferGeometry, mat: THREE.Material) => {
+        const mesh = new THREE.InstancedMesh(geo, mat, lamps.length);
+        lamps.forEach((p, i) => mesh.setMatrixAt(i, dummy.matrix.makeScale(S, S, S).setPosition(p.x, 0, Z(p.y))));
+        mesh.frustumCulled = false;
+        land.add(mesh);
+      };
+      instanced(new THREE.SphereGeometry(0.15, 10, 8).translate(0, 2.05, 0), lampMat);
+      instanced(new THREE.PlaneGeometry(3.4, 3.4).rotateX(-Math.PI / 2).translate(0, 0.07, 0), glowMat);
+    }
+
+    const round = [...spots(wide ? 55 : 45, S * 0.9), ...trees];
     scatter(new THREE.CylinderGeometry(0.1, 0.14, 1, 6).translate(0, 0.5, 0), "#6b4a33", round);
     scatter(new THREE.IcosahedronGeometry(0.85, 1).translate(0, 1.6, 0), "#4f8a3f", round);
     const poplars = spots(120, S * 0.6);
     scatter(new THREE.CylinderGeometry(0.08, 0.1, 0.6, 6).translate(0, 0.3, 0), "#6b4a33", poplars);
     scatter(new THREE.SphereGeometry(0.5, 7, 7).scale(1, 3, 1).translate(0, 1.9, 0), "#3b7346", poplars);
-    scatter(new THREE.CylinderGeometry(0.5, 0.5, 0.75, 16).rotateZ(Math.PI / 2).translate(0, 0.5, 0), "#e0c368", spots(300, S * 0.8));
+    scatter(new THREE.CylinderGeometry(0.5, 0.5, 0.75, 16).rotateZ(Math.PI / 2).translate(0, 0.5, 0), "#e0c368", spots(300, S * 0.8, townAt));
     scatter(new THREE.IcosahedronGeometry(0.28, 0).translate(0, 0.12, 0), "#7d9a45", spots(28, S * 0.2));
 
     // Vacas
     const cowBody = lambert("#f3efe6"), cowDark = lambert("#2b2523");
-    spots(420, S).forEach((p) => {
+    spots(420, S, townAt).forEach((p) => {
       const cow = new THREE.Group();
       const part = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material) => {
         const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
@@ -270,7 +418,7 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
 
     // Alambrado a los costados de la ruta
     const posts: ReturnType<typeof spots> = [];
-    for (let y = from; y < to; y += S * 1.5) {
+    for (let y = from; y < townAt; y += S * 1.5) {
       const m = slope(y), len = Math.hypot(1, m);
       for (const s of [-1, 1]) {
         const off = s * (half + S * 0.75);
@@ -294,7 +442,7 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
       slab(new THREE.BoxGeometry(0.75, 2.9, 0.75), x, 1.45, 0.1);
       slab(new THREE.ConeGeometry(0.52, 2, 4).rotateY(Math.PI / 4), x, 3.9, 0.1, lambert("#e4b89e"));
     }
-    slab(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 20).rotateX(Math.PI / 2), 0, 1.25, 0.32, lambert("#fff3d0"));
+    slab(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 20).rotateX(Math.PI / 2), 0, 1.25, 0.32, lampMat);
     slab(new THREE.BoxGeometry(0.42, 0.75, 0.06), 0, 0.37, 0.32, lambert("#4a2f26"));
     cat.position.set(catX, 0, Z(catY));
     cat.scale.setScalar(S * 0.95);
@@ -316,8 +464,7 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
     disc.rotation.x = -0.35;
     pole.castShadow = disc.castShadow = true;
     park.add(pole, disc);
-    const side = roadX(parkAt) > vw / 2 ? -1 : 1;
-    park.position.set(roadX(parkAt) + side * (half + S * 0.75), 0, Z(parkAt + S * 0.6));
+    park.position.set(parkX, 0, Z(parkAt + S * 0.6));
     park.scale.setScalar(S);
     land.add(park);
 
@@ -402,6 +549,10 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
     fill.intensity = THREE.MathUtils.lerp(s0.fillI, s1.fillI, t);
     const night = THREE.MathUtils.lerp(s0.night, s1.night, t);
     model.setNight(night);
+    const lights = Math.max(0, (night - 0.25) / 0.75); // la tormenta no alcanza a encenderlas
+    windowMat.emissiveIntensity = lights * 0.95;
+    lampMat.emissiveIntensity = lights;
+    glowMat.opacity = lights * 0.55;
     const dir = new THREE.Vector3(Math.sin(Math.atan(m)), 0, Math.cos(Math.atan(m)));
     beam.intensity = night * 5;
     beam.position.copy(model.car.position).addScaledVector(dir, S * 1.4).setY(S * 1.1);
@@ -504,12 +655,19 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
   };
   known = `${document.documentElement.clientWidth}x${window.innerHeight}x${document.documentElement.scrollHeight}`;
   build();
+  let gone = false;
+  loadCity().then((k) => {
+    if (gone) return;
+    kit = k;
+    build();
+  }).catch((e) => console.warn("No se pudieron cargar los modelos de la ciudad", e));
   const resize = new ResizeObserver(relayout);
   resize.observe(document.body);
   window.addEventListener("resize", relayout);
   window.addEventListener("scroll", wake, { passive: true });
   window.addEventListener("pipe-change", drain);
   return () => {
+    gone = true;
     cancelAnimationFrame(raf);
     clearTimeout(timer);
     resize.disconnect();
