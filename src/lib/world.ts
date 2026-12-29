@@ -446,7 +446,7 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
         const lx = d.p.x * cos - d.p.z * sin, lz = d.p.x * sin + d.p.z * cos;
         const top = model.topAt(lx, lz);
         if (d.p.y < top + d.r && d.p.y > top - 0.5) {
-          if (top > 0 && hits < HITS) hit(lx, lz);
+          if (top > 0 && hits < HITS && d.v.y < -4) hit(lx * 0.85, lz * 0.85); // los rebotes no abollan
           d.p.y = top + d.r;
           d.v.set((Math.random() - 0.5) * 2.5, -d.v.y * 0.35, (Math.random() - 0.5) * 2.5);
         }
