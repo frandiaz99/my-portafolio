@@ -1,9 +1,11 @@
 import * as THREE from "three";
 import { makeCar } from "./car";
+import { eyeLine, isWide } from "./line";
+import { makeTrain } from "./train";
 import { loadCity, type Kit, type Piece } from "./city";
 
-// La cámara es ortográfica y 1 unidad = 1 px: el mundo queda pegado al scroll y la
-// ruta se dibuja según dónde estén los carteles (.stop) en la página.
+// La cámara es ortográfica y 1 unidad = 1 px: el mundo queda pegado al scroll, y la vía y
+// las estaciones se ubican según dónde estén los carteles (.stop) en la página.
 const TILT = THREE.MathUtils.degToRad(50);
 const SIN = Math.sin(TILT);
 const COS = Math.cos(TILT);
@@ -43,8 +45,22 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
   ground.receiveShadow = true;
   scene.add(ground);
 
+  const train = makeTrain();
+  scene.add(train.group);
+  // El auto de la póliza 1002, que espera en el paso a nivel de IA-seguros.
   const model = makeCar();
   scene.add(model.car);
+  const barriers = [-1, 1].map((side) => {
+    const g = new THREE.Group(), arm = new THREE.Group();
+    const white = new THREE.MeshLambertMaterial({ color: "#f7f7f2" }), red = new THREE.MeshLambertMaterial({ color: "#d8232a" });
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.9, 0.2).translate(0, 0.45, 0), white);
+    for (let i = 0; i < 6; i++) arm.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.36).translate(0, 0, 0.18 + i * 0.36), i % 2 ? white : red));
+    arm.position.y = 0.8;
+    g.add(post, arm);
+    g.traverse((o) => { o.castShadow = true; });
+    scene.add(g);
+    return { g, arm, side };
+  });
   const beam = new THREE.SpotLight("#ffe7a3", 0, 0, 0.42, 0.7, 0);
   scene.add(beam, beam.target);
 
@@ -67,6 +83,13 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
   weather.add(drops);
   type Drop = { p: THREE.Vector3; v: THREE.Vector3; r: number; life: number; water: boolean };
   let bits: Drop[] = [];
+  // Humo de la chimenea
+  const PUFFS = 48;
+  const smoke = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 9), new THREE.MeshLambertMaterial({ color: "#ffffff", transparent: true, opacity: 0.82 }), PUFFS);
+  smoke.frustumCulled = false;
+  scene.add(smoke);
+  let puffs: { p: THREE.Vector3; v: THREE.Vector3; life: number; r: number }[] = [];
+  let steam = 0;
   const ice = new THREE.Color("#ffffff");
   const splash = new THREE.Color("#9fd0ff");
 
@@ -94,10 +117,14 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
   water.receiveShadow = true;
   scene.add(water);
 
-  let vw = 0, vh = 0, docH = 0, S = 60, roadW = 180;
+  let vw = 0, vh = 0, docH = 0, S = 60, trackW = 160;
   let bends: [number, number][] = [];
   let skies: [number, Sky][] = [];
-  let hailAt = [0, 0], floodAt = [0, 0], parkAt = 0;
+  let hailAt = [0, 0], floodAt = [0, 0], crossY = 0, trackEnd = 0;
+  let stops: { name: string; y: number; side: number }[] = [];
+  // Distancia recorrida sobre la vía a cada altura de la página, para que los vagones sigan las curvas.
+  let miles: number[] = [], milesFrom = 0;
+  const STEP = 4;
   let pos = NaN, travelled = 0, hits = 0, level = 1, drained = false;
   let raf = 0, last = 0, since = 0, bubbleHalf = 130;
 
@@ -135,6 +162,37 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
     return geo;
   };
 
+  const mileAt = (y: number) => {
+    const i = THREE.MathUtils.clamp((y - milesFrom) / STEP, 0, miles.length - 2), n = Math.floor(i);
+    return miles[n] + (miles[n + 1] - miles[n]) * (i - n);
+  };
+  const yAt = (mile: number) => {
+    let lo = 0, hi = miles.length - 1;
+    while (hi - lo > 1) {
+      const half = (lo + hi) >> 1;
+      if (miles[half] <= mile) lo = half; else hi = half;
+    }
+    return milesFrom + (lo + (mile - miles[lo]) / (miles[hi] - miles[lo])) * STEP;
+  };
+
+  /** Andén: como ribbon, pero con espesor. */
+  const platform = (from: number, to: number, inner: number, outer: number, h: number) => {
+    const verts: number[] = [], index: number[] = [], n = Math.max(2, Math.ceil((to - from) / 12));
+    for (let i = 0; i <= n; i++) {
+      const y = from + ((to - from) * i) / n, m = slope(y), len = Math.hypot(1, m);
+      for (const [off, up] of [[inner, 0], [inner, h], [outer, h], [outer, 0]]) verts.push(roadX(y) + off / len, up, Z(y) - (off * m) / len);
+      if (i < n) for (let c = 0; c < 3; c++) {
+        const q = i * 4 + c;
+        index.push(q, q + 4, q + 1, q + 1, q + 4, q + 5);
+      }
+    }
+    for (const q of [0, n * 4]) index.push(q, q + 1, q + 2, q, q + 2, q + 3);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+    geo.setIndex(index);
+    return geo.toNonIndexed();
+  };
+
   const lambert = (color: string) => new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide });
 
   const build = () => {
@@ -143,8 +201,8 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
     bubbleHalf = (bubble.firstElementChild as HTMLElement).offsetWidth / 2 + 10;
     docH = document.documentElement.scrollHeight;
     S = vw < 700 ? 38 : Math.min(66, vw / 21);
-    roadW = S * 3;
-    const wide = vw >= 960;
+    trackW = S * 2.6;
+    const wide = isWide();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, wide ? 2 : 1.75));
     renderer.setSize(vw, vh, false);
 
@@ -158,29 +216,49 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
       return (b.top + b.bottom) / 2;
     };
 
-    // La ruta va por el lado libre de cada cartel y cruza en los espacios entre ellos.
+    const bar = document.querySelector<HTMLElement>(".line")?.offsetHeight ?? 0;
+    const reachY = (train.length / 2) * S * SIN; // medio tren, en px de página
+    const terminal = docH - bar - reachY - S * 1.2;
+    trackEnd = terminal + reachY + S * 0.65;
+
+    // La vía va por el lado libre de cada cartel y cruza en los espacios entre ellos.
     bends = [];
     signs.forEach((s, i) => {
       if (wide) {
         const x = s.left > vw - s.right ? s.left / 2 : (s.right + vw) / 2;
-        const inset = Math.min(170, (s.bottom - s.top) / 2.4);
-        bends.push([i ? s.top + inset : -vh, x], [s.bottom - inset, x]);
+        const tall = s.bottom - s.top, inset = tall < 600 ? tall / 6 : 150;
+        bends.push([i ? s.top + inset : -vh * 2, x], [s.bottom - inset, x]);
       } else {
-        // En el celular los carteles ocupan el ancho: la ruta pasa por debajo.
+        // En el celular los carteles ocupan el ancho: la vía pasa por debajo.
         const next = signs[i + 1];
         const x = vw * (i % 2 ? 0.68 : 0.32);
-        if (!i) bends.push([-vh, x]);
-        bends.push([next ? (s.bottom + next.top) / 2 : docH, x]);
+        if (!i) bends.push([-vh * 2, x]);
+        bends.push([next ? (s.bottom + next.top) / 2 : terminal - S * 4, x]);
       }
     });
+    milesFrom = -vh * 2;
+    miles = [0];
+    for (let y = milesFrom; y < docH + vh; y += STEP) miles.push(miles[miles.length - 1] + (STEP / SIN) * Math.hypot(1, slope(y + STEP / 2)));
 
     const agent = box(document.querySelector("#agente")!);
     const trace = mid(".trace");
-    hailAt = wide ? [agent.top + 60, trace + 330] : [agent.top - 330, agent.top + 60];
     const sizer = mid(".sizer");
     const pipeTop = box(document.querySelector("#racional")!).top;
     floodAt = wide ? [sizer - 230, sizer + 230] : [pipeTop - 250, pipeTop - 40];
-    parkAt = docH - vh * 0.2;
+
+    // Una parada por cartel: al lado en pantallas anchas, en el espacio previo en el celular.
+    const names = Array.from(document.querySelectorAll<HTMLElement>(".stop"), (el) => el.dataset.station ?? "");
+    stops = [];
+    signs.forEach((s, i) => {
+      const end = i === signs.length - 1;
+      if (!wide && !i) return;
+      const y = end ? terminal : !wide ? (signs[i - 1].bottom + s.top) / 2 : i === 1 ? trace - S * 4.4 : i === 2 ? sizer - S * 1.3 : Math.min((s.top + s.bottom) / 2, s.top + vh * 0.45);
+      const right = roadX(y) < vw / 2;
+      stops.push({ name: names[i], y, side: (wide || i !== 1) === right ? 1 : -1 });
+    });
+    const seguros = stops[wide ? 1 : 0].y;
+    crossY = wide ? seguros + reachY + S * 1.1 : agent.top - S * 1.9;
+    hailAt = [seguros - S * 2, wide ? seguros + vh * 0.65 : agent.top + S * 3];
     skies = [
       [0, MORNING], [agent.top - vh * 0.4, MORNING], [agent.top + 200, STORM], [agent.bottom - 200, STORM],
       [pipeTop + 100, MORNING], [mid(".more .stop:last-child"), MORNING],
@@ -206,9 +284,16 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
     const cityAt = box(document.querySelector("#recorrido")!).top - (wide ? 200 : 130);
     const catY = docH - S * 1.4;
     const catRight = vw - roadX(catY) > roadX(catY);
-    const catX = wide ? (roadX(catY) + roadW / 2 + vw) / 2 : catRight ? vw - S * 1.9 : S * 1.9;
-    const parkSide = roadX(parkAt) > vw / 2 ? -1 : 1;
-    const parkX = roadX(parkAt) + parkSide * (roadW / 2 + S * 0.75);
+    const catX = wide ? (roadX(catY) + S * 3 + vw) / 2 : catRight ? vw - S * 1.9 : S * 1.9;
+    // Zonas que el paisaje deja libres: andenes y paso a nivel.
+    const deck = S * (wide ? 6.4 : 4.2) * SIN; // largo del andén en la página
+    const keep = stops.map(({ y, side }) => {
+      const a = roadX(y), b = a + side * S * 3.7;
+      return { x0: Math.min(a, b), x1: Math.max(a, b), y0: y - deck / 2 - S * 1.6, y1: y + deck / 2 + S * 0.4 };
+    });
+    keep.push({ x0: -99, x1: vw + 99, y0: crossY - S * 1.8, y1: crossY + S });
+    const free = (x: number, y: number, w: number, d: number, h: number) =>
+      !keep.some((k) => x + w > k.x0 && x - w < k.x1 && y + d > k.y0 && y - d - h * COS < k.y1);
     const taken: { x: number; y: number; r: number }[] = [];
     const rnd = seeded(77);
     const from = -vh, to = docH + vh;
@@ -221,23 +306,22 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
       lot.rotation.y = (rnd() - 0.5) * 0.35;
     }
 
-    const half = roadW / 2;
-    put(ribbon(from, cityAt + S * 3, -half - S * 0.35, half + S * 0.35, 0.55), lambert("#c9b78a"));
-    if (kit) put(ribbon(cityAt + S * 2.2, to, -half - S * 0.6, half + S * 0.6, 1.2), lambert("#cdc8b8"));
-    put(ribbon(from, to, -half, half, 2), lambert("#3d4046"));
-    for (const s of [-1, 1]) put(ribbon(from, to, s * (half - S * 0.16) - S * 0.04, s * (half - S * 0.16) + S * 0.04, 3), lambert("#f4f4ee"));
-    const dash = S * 0.95;
-    const yellow = lambert("#ffc820");
-    for (let y = from; y < to; y += dash * 2) put(ribbon(y, y + dash, -S * 0.05, S * 0.05, 3), yellow);
+    const half = trackW / 2;
+    put(ribbon(from, trackEnd, -half, half, 1), lambert("#a39a8b"));
+    put(ribbon(from, trackEnd, -half * 0.8, half * 0.8, 1.5), lambert("#8d8478"));
+    for (const s of [-1, 1]) {
+      put(ribbon(from, trackEnd, s * S * 0.55 - S * 0.06, s * S * 0.55 + S * 0.06, S * 0.1), lambert("#5d5750"));
+      put(ribbon(from, trackEnd, s * S * 0.55 - S * 0.035, s * S * 0.55 + S * 0.035, S * 0.14), lambert("#dfe4e8"));
+    }
 
-    // Paisaje: lejos de la ruta y fuera de los carteles
+    // Paisaje: lejos de la vía y fuera de los carteles
     const clear = (x: number, y: number, r: number) => {
       // También mira hacia arriba: las copas tapan lo que tienen detrás.
       for (const yy of [y + r * 0.5, y, y - S, y - S * 2]) {
         if (Math.abs(x - roadX(yy)) / Math.hypot(1, slope(yy)) < half + r * 0.8 + S * 0.3) return false;
       }
       if (Math.abs(x - catX) < S * 2.4 && y > catY - S * 4.5) return false;
-      if (y > cityAt - r || taken.some((t) => Math.hypot(x - t.x, (y - t.y) / SIN) < t.r + r)) return false;
+      if (!free(x, y, r, r * 0.5, r * 2) || y > cityAt - r || taken.some((t) => Math.hypot(x - t.x, (y - t.y) / SIN) < t.r + r)) return false;
       return !signs.some((s) => x > s.left - r && x < s.right + r && y > s.top - 10 && y < s.bottom + r * 2);
     };
     const spots = (every: number, r: number, until = to) => {
@@ -249,6 +333,23 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
       return out;
     };
     const dummy = new THREE.Object3D();
+    // Durmientes
+    const ties: { x: number; y: number; a: number }[] = [];
+    for (let mile = mileAt(from), end = mileAt(trackEnd); mile < end; mile += S * 0.46) {
+      const y = yAt(mile);
+      ties.push({ x: roadX(y), y, a: Math.atan(slope(y)) });
+    }
+    const wood = new THREE.InstancedMesh(new THREE.BoxGeometry(1.75, 0.08, 0.21).translate(0, 0.045, 0), lambert("#6d4f39"), ties.length);
+    ties.forEach((p, i) => {
+      dummy.position.set(p.x, 0, Z(p.y));
+      dummy.rotation.y = p.a;
+      dummy.scale.setScalar(S);
+      dummy.updateMatrix();
+      wood.setMatrixAt(i, dummy.matrix);
+    });
+    wood.receiveShadow = true;
+    wood.frustumCulled = false;
+    land.add(wood);
     const scatter = (geo: THREE.BufferGeometry, color: string, list: ReturnType<typeof spots>) => {
       const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color, flatShading: true }), list.length);
       list.forEach((p, i) => {
@@ -269,8 +370,9 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
       placed.set(piece, [...(placed.get(piece) ?? []), p]);
     };
     const pick = <T,>(list: T[]) => list[Math.floor(rnd() * list.length)];
-    /** ¿Entra sin pisar la ruta ni taparla con su altura? */
+    /** ¿Entra sin pisar la vía ni taparla con su altura? */
     const offRoad = (x: number, y: number, w: number, d: number, h: number) => {
+      if (!free(x, y, w, d, h)) return false;
       for (let yy = y - d * SIN - h * COS; yy <= y + d * SIN; yy += 12) {
         if (Math.abs(x - roadX(yy)) / Math.hypot(1, slope(yy)) < half + w + S * 0.25) return false;
       }
@@ -282,28 +384,24 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
     if (kit) {
       const { houses, blocks, cars, tractor } = kit;
 
-      // Pueblo: casas a los dos lados, mirando a la ruta
-      let n = 0;
+      // Pueblo: casas a los dos lados, mirando a la vía
       for (let step = 0; townAt + step * S * 0.55 < cityAt - S * 1.2; step++) {
         const y = townAt + step * S * 0.55, s = step % 2 ? 1 : -1, m = slope(y), len = Math.hypot(1, m);
-        const parked = n % 4 === 3;
-        const off = s * (half + S * (parked ? 1.15 : 2.05));
+        const off = s * (half + S * 2.05), r = S * 1.3;
         const x = roadX(y) + off / len, yy = y - ((off * m) / len) * SIN;
-        const piece = pick(parked ? cars : houses);
-        const k = parked ? 0.8 : 1.75, r = S * (parked ? 0.8 : 1.3);
-        if (!offRoad(x, yy, parked ? S * 0.65 : S * 1.1, r, piece.size[1] * k * S)) continue;
+        const piece = pick(houses);
+        if (!offRoad(x, yy, S * 1.1, r, piece.size[1] * 1.75 * S)) continue;
         if (signs.some((b) => x > b.left - r && x < b.right + r && yy > b.top - 20 && yy < b.bottom + r * 2.2)) continue;
         if (taken.some((t) => Math.hypot(x - t.x, (yy - t.y) / SIN) < t.r + r)) continue;
         taken.push({ x, y: yy, r });
-        n++;
-        place(piece, { x, y: yy, k, a: Math.atan(m) + (parked ? (s > 0 ? Math.PI : 0) : (-s * Math.PI) / 2), tint: parked ? undefined : pick(WALLS) });
+        place(piece, { x, y: yy, k: 1.75, a: Math.atan(m) - (s * Math.PI) / 2, tint: pick(WALLS) });
       }
       spots(800, S * 1.4, townAt).forEach((p) => {
         taken.push({ x: p.x, y: p.y, r: S * 1.4 });
         place(tractor, { ...p, k: 0.95 });
       });
 
-      // Ciudad: manzanas en cuadrícula que la avenida corta en diagonal
+      // Ciudad: manzanas en cuadrícula que la vía corta en diagonal
       const cell = S * 7.2, side = S * 5.4, z0 = Z(cityAt), z1 = Z(to);
       const streets = put(new THREE.PlaneGeometry(vw + 400, z1 - z0).rotateX(-Math.PI / 2), lambert("#55585e"));
       streets.position.set(vw / 2, 0.6, (z0 + z1) / 2);
@@ -314,7 +412,8 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
         put(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).rotateY(turn), mat).position.set(x, h, z);
       };
       const x0 = roadX(cityAt) + S * 4.35;
-      for (let cx = x0 - Math.ceil((x0 + cell) / cell) * cell; cx < vw + cell; cx += cell) {
+      const firstX = x0 - Math.ceil((x0 + cell) / cell) * cell;
+      for (let cx = firstX; cx < vw + cell; cx += cell) {
         for (let cz = z0 + S * 0.9 + side / 2; cz < z1; cz += cell) {
           flat(side, side, cx, cz, 0.75, paving);
           flat(side * 0.86, side * 0.86, cx, cz, 0.85, lawn);
@@ -324,7 +423,6 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
               const k = Math.min(2.2, room / 2 / piece.size[0], 1.3 / piece.size[2]);
               const w = piece.size[0] * k * S, d = piece.size[2] * k * S, h = piece.size[1] * k * S;
               if (!offRoad(x, y, w, d, h) || inPlaza(x, y, d)) return false;
-              if (Math.abs(x - parkX) < w + S * 0.8 && y > parkAt - S * 2 && y - h * COS < parkAt + S * 2) return false; // deja ver la "E"
               // Lo que queda entero detrás de un cartel no se dibuja.
               if (!signs.some((b) => x - w > b.left && x + w < b.right && y - d - h * COS > b.top && y + d < b.bottom)) place(piece, { x, y, k, a, tint: pick(WALLS) });
               return true;
@@ -338,6 +436,9 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
               }
             }
           }
+          // Paso a nivel donde la calle cruza la vía
+          const yc = (cz + side / 2 + S * 0.9) * SIN;
+          if (cx === firstX && yc < trackEnd - S && Math.abs(slope(yc)) < 0.35 && free(roadX(yc), yc, S * 0.5, S, 0)) flat(half * 2 * Math.hypot(1, slope(yc)), S * 1.5, roadX(yc), Z(yc), S * 0.1, lambert("#55585e"));
           // Autos estacionados en las calles que cruzan
           for (const [x, z, a] of [[cx + side / 2 + S * 0.9, cz + (rnd() - 0.5) * S * 3, 0], [cx + (rnd() - 0.5) * S * 3, cz + side / 2 + S * 0.9, Math.PI / 2]]) {
             const y = z * SIN;
@@ -355,11 +456,11 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
       for (const turn of [-1, 1]) flat(S * 0.55, plaza.half * 2, plaza.x, cross, 0.96, path, (turn * Math.PI) / 4);
 
       // Faroles
-      n = 0;
-      for (let y = townAt; y < to; y += S * 2.6) {
-        const m = slope(y), len = Math.hypot(1, m), off = (n++ % 2 ? 1 : -1) * (half + S * 0.42);
+      let n = 0;
+      for (let y = townAt; y < trackEnd; y += S * 2.6) {
+        const m = slope(y), len = Math.hypot(1, m), off = (n++ % 2 ? 1 : -1) * (half + S * 0.35);
         const lamp = { x: roadX(y) + off / len, y: y - ((off * m) / len) * SIN, k: 1, a: 0 };
-        if (Math.abs(lamp.y - parkAt) > S * 1.8) lamps.push(lamp); // sin tapar el cartel de estacionar
+        if (free(lamp.x, lamp.y, S * 0.1, 0, S)) lamps.push(lamp);
       }
       placed.forEach((list, piece) => {
         const mesh = new THREE.InstancedMesh(piece.geo, [cityMat, windowMat], list.length);
@@ -416,13 +517,24 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
       land.add(cow);
     });
 
-    // Alambrado a los costados de la ruta
+    // Postes de telégrafo
+    const wires: ReturnType<typeof spots> = [];
+    for (let y = from; y < townAt; y += S * 5) {
+      const m = slope(y), len = Math.hypot(1, m), off = -(half + S * 0.55);
+      const x = roadX(y) + off / len, yy = y - ((off * m) / len) * SIN;
+      if (free(x, yy, S * 0.4, 0, S * 2)) wires.push({ x, y: yy, k: 1, a: Math.atan(m) });
+    }
+    scatter(new THREE.CylinderGeometry(0.06, 0.08, 2.5, 7).translate(0, 1.25, 0), "#7a5b43", wires);
+    scatter(new THREE.BoxGeometry(1, 0.09, 0.09).translate(0, 2.2, 0), "#7a5b43", wires);
+
+    // Alambrado a los costados de la vía
     const posts: ReturnType<typeof spots> = [];
     for (let y = from; y < townAt; y += S * 1.5) {
       const m = slope(y), len = Math.hypot(1, m);
       for (const s of [-1, 1]) {
         const off = s * (half + S * 0.75);
-        posts.push({ x: roadX(y) + off / len, y: y - ((off * m) / len) * SIN, k: 1, a: 0 });
+        const p = { x: roadX(y) + off / len, y: y - ((off * m) / len) * SIN, k: 1, a: 0 };
+        if (free(p.x, p.y, 0, 0, 0)) posts.push(p);
       }
     }
     scatter(new THREE.BoxGeometry(0.09, 0.62, 0.09).translate(0, 0.31, 0), "#f0ece0", posts);
@@ -448,28 +560,118 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
     cat.scale.setScalar(S * 0.95);
     land.add(cat);
 
-    // Estacionamiento
-    const face = document.createElement("canvas");
-    face.width = face.height = 128;
-    const c = face.getContext("2d")!;
-    c.fillStyle = "#fff"; c.fillRect(0, 0, 128, 128);
-    c.fillStyle = "#0b4fc4"; c.beginPath(); c.arc(64, 64, 56, 0, 7); c.fill();
-    c.fillStyle = "#fff"; c.font = "900 84px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("E", 64, 69);
-    const tex = new THREE.CanvasTexture(face);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    const park = new THREE.Group();
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2, 8).translate(0, 1, 0), lambert("#aab1b8"));
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.62, 32), new THREE.MeshBasicMaterial({ map: tex }));
-    disc.position.set(0, 2.3, 0.08);
-    disc.rotation.x = -0.35;
-    pole.castShadow = disc.castShadow = true;
-    park.add(pole, disc);
-    park.position.set(parkX, 0, Z(parkAt + S * 0.6));
-    park.scale.setScalar(S);
-    land.add(park);
+    // Estaciones: andén, techo, cartel con el nombre y gente esperando
+    const stone = lambert("#d8cdb9"), edge = lambert("#ffc820"), roofing = lambert("#a8412f"), beam3 = lambert("#f3e6c8"), postMat = lambert("#1d3c5e");
+    stone.flatShading = true;
+    const crowd: { x: number; y: number; k: number; c: string }[] = [];
+    stops.forEach(({ name, y, side }) => {
+      const top = y - deck / 2, end = y + deck / 2, h = S * 0.36;
+      const at = (yy: number, off: number): [number, number] => {
+        const m = slope(yy), len = Math.hypot(1, m);
+        return [roadX(yy) + (side * off * S) / len, Z(yy) - (side * off * S * m) / len];
+      };
+      put(platform(top, end, side * S * 1.08, side * S * 2.5, h), stone, true);
+      put(ribbon(top, end, side * S * 1.12, side * S * 1.24, h + 1), edge);
+      const roof = new THREE.Group();
+      const piece = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, up: number, z: number) => {
+        const b = new THREE.Mesh(geo, mat);
+        b.position.set(x, up, z);
+        b.castShadow = b.receiveShadow = true;
+        roof.add(b);
+        return b;
+      };
+      const long = wide ? 2.5 : 1.7;
+      for (const z of [-long / 2 + 0.2, long / 2 - 0.2]) piece(new THREE.CylinderGeometry(0.05, 0.05, 1.5, 8), postMat, 0, 0.75, z);
+      piece(new THREE.BoxGeometry(1.24, 0.1, long), beam3, 0, 1.5, 0);
+      for (const x of [-1, 1]) piece(new THREE.BoxGeometry(0.68, 0.07, long + 0.12), roofing, x * 0.31, 1.68, 0).rotation.z = -x * 0.38;
+      piece(new THREE.BoxGeometry(0.3, 0.16, 1), beam3, 0, 0.2, 0);
+      const mid = y + deck * 0.14, [rx, rz] = at(mid, 1.85);
+      roof.position.set(rx, h, rz);
+      roof.rotation.y = Math.atan(slope(mid));
+      roof.scale.setScalar(S);
+      land.add(roof);
+
+      // Cartel: mira siempre de frente para que se lea
+      const face = document.createElement("canvas");
+      face.width = 512; face.height = 128;
+      const c = face.getContext("2d")!;
+      c.fillStyle = "#14304f"; c.fillRect(0, 0, 512, 128);
+      c.strokeStyle = "#fff"; c.lineWidth = 8; c.strokeRect(12, 12, 488, 104);
+      let size = 70;
+      const font = getComputedStyle(document.body).fontFamily;
+      do c.font = `800 ${size--}px ${font}`; while (c.measureText(name).width > 440);
+      c.fillStyle = "#fff"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(name, 256, 70);
+      const tex = new THREE.CanvasTexture(face);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      const w = wide ? 2.7 : 2;
+      const board = new THREE.Group();
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(w, w / 4, 0.08), [postMat, postMat, postMat, postMat, new THREE.MeshBasicMaterial({ map: tex }), postMat]);
+      plate.position.set(0, 1.35, 0);
+      plate.rotation.x = -0.45;
+      plate.castShadow = true;
+      board.add(plate);
+      for (const x of [-w * 0.38, w * 0.38]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 8), postMat);
+        leg.position.set(x, 0.65, -0.08);
+        board.add(leg);
+      }
+      const [bx, bz] = at(top + S * 0.35, 1.05 + w / 2);
+      board.position.set(bx, h, bz);
+      board.scale.setScalar(S);
+      land.add(board);
+
+      for (let i = 0; i < 6; i++) {
+        const py = top + deck * (0.2 + rnd() * 0.75), [px, pz] = at(py, 1.35 + (i % 2) * 0.95 * rnd());
+        crowd.push({ x: px, y: pz * SIN, k: 0.85 + rnd() * 0.25, c: pick(["#2f6fb0", "#e08a2e", "#3f9a68", "#f2f0ea", "#7a4f9e", "#e0c23c"]) });
+      }
+    });
+    const crowdMesh = (geo: THREE.BufferGeometry, color: (c: string) => string) => {
+      const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(), crowd.length), tone = new THREE.Color();
+      crowd.forEach((p, i) => {
+        mesh.setMatrixAt(i, dummy.matrix.makeScale(S * p.k, S * p.k, S * p.k).setPosition(p.x, S * 0.36, Z(p.y)));
+        mesh.setColorAt(i, tone.set(color(p.c)));
+      });
+      mesh.castShadow = true;
+      mesh.frustumCulled = false;
+      land.add(mesh);
+    };
+    crowdMesh(new THREE.CapsuleGeometry(0.13, 0.36, 4, 10).translate(0, 0.33, 0), (c) => c);
+    crowdMesh(new THREE.SphereGeometry(0.125, 12, 10).translate(0, 0.78, 0), () => "#d9a27c");
+
+    // Final de vía
+    const stop = new THREE.Group();
+    const buffer = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.34, 0.2), lambert("#d8232a"));
+    buffer.position.y = 0.75;
+    for (const x of [-0.55, 0.55]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.8, 0.5), lambert("#f7f7f2"));
+      leg.position.set(x, 0.4, 0.15);
+      stop.add(leg);
+    }
+    stop.add(buffer);
+    stop.traverse((o) => { o.castShadow = true; });
+    stop.position.set(roadX(trackEnd), 0, Z(trackEnd));
+    stop.scale.setScalar(S);
+    land.add(stop);
+
+    // Paso a nivel de IA-seguros
+    const crossX = roadX(crossY), carK = S * (wide ? 0.72 : 0.85), away = wide ? -1 : 1;
+    const lane = put(new THREE.PlaneGeometry(vw + 200, S * 2).rotateX(-Math.PI / 2), lambert("#55585e"));
+    lane.position.set(vw / 2, 0.8, Z(crossY));
+    const planks = put(new THREE.PlaneGeometry(trackW, S * 2).rotateX(-Math.PI / 2), lambert("#6a6d73"));
+    planks.position.set(crossX, S * 0.1, Z(crossY));
+    model.car.position.set(crossX + away * (half + S * 0.45 + carK * 1.7), 2, Z(crossY));
+    model.car.rotation.y = (-away * Math.PI) / 2;
+    model.car.scale.setScalar(carK);
+    weather.position.copy(model.car.position);
+    weather.scale.setScalar(carK);
+    barriers.forEach(({ g, side }) => {
+      g.position.set(crossX + side * (half + S * 0.15), 0, Z(crossY) - S * 1.15);
+      g.scale.setScalar(S);
+    });
 
     water.geometry.dispose();
-    water.geometry = ribbon(floodAt[0], floodAt[1], -half - S * 0.5, half + S * 0.5, 0, (t, side) => {
+    water.geometry = ribbon(floodAt[0], floodAt[1], -half - S * 0.4, half + S * 0.4, 0, (t, side) => {
       // Charco: puntas redondeadas y borde irregular
       const round = Math.sqrt(Math.max(0, 1 - Math.abs(2 * t - 1) ** 3));
       return round * (1 + 0.07 * Math.sin(t * 17 + side) + 0.05 * Math.sin(t * 31 - side));
@@ -483,18 +685,25 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
     Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 6000 });
     sun.shadow.camera.updateProjectionMatrix();
     ground.scale.set(vw * 1.2, 1, (vh / SIN) * 1.6);
-    model.car.scale.setScalar(S);
-    weather.scale.setScalar(S);
+    train.group.scale.setScalar(1);
+    train.wagons.forEach((w) => w.group.scale.setScalar(S));
     wake();
   };
 
-  /** Altura de la página donde tiene que estar el auto para este scroll. */
+  /** Altura de la página donde tiene que estar el medio del tren para este scroll. */
   const goalAt = (scroll: number) => {
-    const max = Math.max(1, docH - vh);
-    const start = vw >= 960 ? 0.46 : 0.87;
-    const f = THREE.MathUtils.lerp(start, 0.55, Math.min(1, scroll / vh));
+    const max = Math.max(1, docH - vh), last = stops[stops.length - 1].y;
+    const f = THREE.MathUtils.lerp(Math.min(stops[0].y / vh, 0.9), eyeLine() / vh, Math.min(1, scroll / vh / (isWide() ? 1 : 0.7)));
     const end = Math.max(0, 1 - (max - scroll) / vh);
-    return scroll + vh * THREE.MathUtils.lerp(f, 0.8, end);
+    const y = scroll + vh * THREE.MathUtils.lerp(f, (last - max) / vh, end);
+    // Cerca de una parada el tren se queda quieto; después recupera la distancia.
+    let n = 0;
+    stops.forEach((s, i) => { if (Math.abs(y - s.y) < Math.abs(y - stops[n].y)) n = i; });
+    const here = stops[n].y, d = y - here, next = stops[n + Math.sign(d)];
+    const out = Math.min(vh * 0.42, next ? Math.abs(next.y - here) * 0.48 : vh);
+    const hold = out * 0.55, far = Math.abs(d);
+    if (far >= out) return y;
+    return here + Math.sign(d) * Math.max(0, (far - hold) / (out - hold)) * out;
   };
 
   const a = new THREE.Color(), b = new THREE.Color();
@@ -511,30 +720,49 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
     last = now;
     const scroll = Math.min(Math.max(window.scrollY, 0), docH - vh);
     const goal = goalAt(scroll);
-    if (Number.isNaN(pos)) pos = still.matches || scroll > 10 ? goal : -S * 4; // entra desde arriba
+    if (Number.isNaN(pos)) pos = still.matches || scroll > 10 ? goal : -S * 8; // entra desde arriba
     const before = pos;
     if (still.matches) pos = goal;
     else {
-      const max = Math.max(vh * 1.1, Math.abs(goal - pos) * 3) * dt;
-      pos += THREE.MathUtils.clamp((goal - pos) * (1 - Math.exp(-dt * 5)), -max, max);
+      const max = Math.max(vh * 0.9, Math.abs(goal - pos) * 2.5) * dt;
+      pos += THREE.MathUtils.clamp((goal - pos) * (1 - Math.exp(-dt * 3.2)), -max, max);
     }
     const speed = dt ? (pos - before) / dt / S : 0;
 
-    // Auto sobre la ruta
-    const m = slope(pos);
-    const x = roadX(pos);
-    travelled += ((pos - before) / SIN / S) * Math.hypot(1, m);
-    const bend = Math.atan(slope(pos + S)) - Math.atan(m);
-    const inFlood = !drained && pos > floodAt[0] - S && pos < floodAt[1] + S;
-    model.car.position.set(x, 2, Z(pos));
-    model.car.rotation.y = Math.atan(m);
-    model.shell.rotation.z = THREE.MathUtils.clamp(-bend * speed * 0.03, -0.07, 0.07);
-    model.shell.rotation.x = THREE.MathUtils.clamp(speed * 0.002, -0.04, 0.04);
-    model.shell.position.y = still.matches ? 0 : Math.sin(travelled * 2.2) * Math.min(0.02, Math.abs(speed) * 0.004);
-    model.wheels.forEach((w) => {
-      w.spin.rotation.x = travelled / 0.3;
-      if (w.front) w.turn.rotation.y = THREE.MathUtils.clamp(bend * 1.6, -0.55, 0.55);
+    // Tren sobre la vía
+    const mile = mileAt(pos);
+    travelled += (mile - mileAt(before)) / S;
+    train.roll(travelled);
+    train.wagons.forEach(({ group, length, at }) => {
+      const y0 = yAt(mile + (at + length * 0.32) * S), y1 = yAt(mile + (at - length * 0.32) * S);
+      const dx = roadX(y0) - roadX(y1), dz = Z(y0) - Z(y1);
+      group.position.set((roadX(y0) + roadX(y1)) / 2, S * 0.14, (Z(y0) + Z(y1)) / 2);
+      group.rotation.y = Math.atan2(dx, dz);
     });
+    const engine = train.wagons[0].group;
+    const headY = yAt(mile + (train.length / 2) * S);
+    const inFlood = !drained && headY > floodAt[0] && pos < floodAt[1] + S * 4;
+
+    // Humo, solo en marcha
+    steam += still.matches ? 0 : Math.min(Math.abs(speed), 14) * dt * 1.5;
+    while (steam > 1) {
+      steam -= 1;
+      if (puffs.length < PUFFS) puffs.push({ p: train.chimney.clone().multiplyScalar(S).applyEuler(engine.rotation).add(engine.position), v: new THREE.Vector3((Math.random() - 0.3) * 0.5, 1.5, (Math.random() - 0.5) * 0.4).multiplyScalar(S), life: 1, r: 0.2 + Math.random() * 0.12 });
+    }
+    const cloudAt = new THREE.Matrix4();
+    puffs = puffs.filter((p) => (p.life -= dt / 1.5) > 0);
+    puffs.forEach((p, n) => {
+      p.p.addScaledVector(p.v, dt);
+      const r = S * p.r * (1 + (1 - p.life) * 1.8) * Math.min(1, p.life * 3);
+      smoke.setMatrixAt(n, cloudAt.makeScale(r, r, r).setPosition(p.p));
+    });
+    smoke.count = puffs.length;
+    smoke.instanceMatrix.needsUpdate = true;
+
+    // Barreras: bajan cuando el tren se acerca
+    const near = headY > crossY - vh * 0.75 && pos - S * 5 < crossY;
+    const lift = barriers[0].arm.rotation.x + ((near ? 0 : -1.35) - barriers[0].arm.rotation.x) * (still.matches ? 1 : 1 - Math.exp(-dt * 4));
+    barriers.forEach((b) => (b.arm.rotation.x = lift));
 
     // Hora del día
     let i = 1;
@@ -549,17 +777,18 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
     fill.intensity = THREE.MathUtils.lerp(s0.fillI, s1.fillI, t);
     const night = THREE.MathUtils.lerp(s0.night, s1.night, t);
     model.setNight(night);
+    train.setNight(night);
     const lights = Math.max(0, (night - 0.25) / 0.75); // la tormenta no alcanza a encenderlas
     windowMat.emissiveIntensity = lights * 0.95;
     lampMat.emissiveIntensity = lights;
     glowMat.opacity = lights * 0.55;
-    const dir = new THREE.Vector3(Math.sin(Math.atan(m)), 0, Math.cos(Math.atan(m)));
+    const dir = new THREE.Vector3(Math.sin(engine.rotation.y), 0, Math.cos(engine.rotation.y));
     beam.intensity = night * 5;
-    beam.position.copy(model.car.position).addScaledVector(dir, S * 1.4).setY(S * 1.1);
-    beam.target.position.copy(beam.position).addScaledVector(dir, S * 4).setY(0);
+    beam.position.copy(engine.position).addScaledVector(dir, S * 1.6).setY(S * 1.4);
+    beam.target.position.copy(beam.position).addScaledVector(dir, S * 5).setY(0);
 
-    // Granizo en IA-seguros: la nube sigue al auto hasta dejarlo abollado
-    const inStorm = pos > hailAt[0] && pos < hailAt[1];
+    // Granizo en IA-seguros: la nube se queda sobre el auto hasta abollarlo
+    const inStorm = pos > hailAt[0] && pos < hailAt[1] && crossY < scroll + vh * 0.86;
     if (hits < HITS && (pos > hailAt[1] || (still.matches && inStorm))) {
       while (hits < HITS) hit((Math.random() - 0.5) * 0.9, Math.random() * 2.4 - 1.1);
     }
@@ -568,7 +797,6 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
     const size = cloud.scale.x + ((hailing ? 1 : 0.001) - cloud.scale.x) * (1 - Math.exp(-dt * 5));
     cloud.scale.setScalar(size);
     cloud.visible = size > 0.02;
-    weather.position.set(x, 2, Z(pos));
     if (hailing && size > 0.6) {
       since += dt;
       while (since > 0.045 && bits.length < MAX) {
@@ -582,7 +810,7 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
     if (inFlood && !still.matches && Math.abs(speed) > 0.8 && bits.length < MAX - 4) {
       for (const s of [-1, 1]) {
         bits.push({
-          p: new THREE.Vector3(s * 0.8, 0.3, 0.9), v: new THREE.Vector3(s * (1 + Math.random() * 2), 2 + Math.random() * 2, Math.random() * 1.5),
+          p: engine.position.clone().addScaledVector(dir, S * 1.5).add(new THREE.Vector3(s * S * 0.8, 0, 0)).sub(weather.position).divideScalar(weather.scale.x), v: new THREE.Vector3(s * (1 + Math.random() * 2), 2 + Math.random() * 2, Math.random() * 1.5),
           r: 0.05 + Math.random() * 0.07, life: 0.8, water: true,
         });
       }
@@ -627,10 +855,10 @@ export function createWorld(canvas: HTMLCanvasElement, bubble: HTMLElement) {
     sun.target.position.set(vw / 2, 0, zc);
     sun.position.set(vw / 2 - 1300, 2300, zc + 900);
     (scene.background as THREE.Color).copy(groundMat.color);
-    bubble.style.transform = `translate(${THREE.MathUtils.clamp(x, bubbleHalf, vw - bubbleHalf)}px, ${pos - scroll - S * 1.9}px)`;
+    bubble.style.transform = `translate(${THREE.MathUtils.clamp(model.car.position.x, bubbleHalf, vw - bubbleHalf)}px, ${crossY - scroll - S * 1.45}px)`;
     renderer.render(scene, camera);
 
-    const busy = Math.abs(goal - pos) > 0.3 || bits.length || hailing || cloud.visible || (drained && level > 0);
+    const busy = Math.abs(goal - pos) > 0.3 || bits.length || puffs.length || Math.abs(lift - (near ? 0 : -1.35)) > 0.01 || hailing || cloud.visible || (drained && level > 0);
     raf = busy ? requestAnimationFrame(frame) : 0;
   };
 
