@@ -2,7 +2,9 @@
 
 Sitio personal en español (`/`) e inglés (`/en/`): https://frandiaz99.github.io/my-portafolio/
 
-Next.js con exportación estática, React, Three.js y CSS. Sin backend.
+Empieza con un juego de bloques. Al bajar, el tablero se desarma y los bloques arman una figura en cada parte del recorrido.
+
+Next.js con exportación estática, React, canvas 2D y CSS.
 
 ```bash
 npm install
@@ -11,11 +13,10 @@ npm run build      # genera out/
 npm run typecheck
 ```
 
-- `src/lib/content.ts`: todos los textos, proyectos y links, en los dos idiomas.
-- `src/lib/manning.ts`: cálculo de caños, portado de [Racional API](https://github.com/frandiaz99/vialidad_grafo).
-- `src/lib/world.ts`: la escena 3D (Three.js). La vía y las estaciones se ubican según la posición de los carteles (`.stop`) en la página, y el tren para en cada una.
-- `src/lib/train.ts`: el tren, modelado en código. `src/lib/car.ts` es el auto del paso a nivel.
-- `models/`: casas, edificios y vehículos de [Kenney](https://kenney.nl) (CC0). Para sumar o cambiar modelos, poné el `.glb` en su carpeta y corré `npm run models`, que los junta en `src/lib/city.bin`.
-- `src/components/`: los carteles, el mapa de la línea, la consulta de IA-seguros y el calculador.
+- `src/lib/content.ts`: todos los textos y links, en los dos idiomas.
+- `src/lib/game.ts`: reglas del juego y bot, sin dibujo.
+- `src/lib/figures.ts`: figuras y colores. Cada figura es una grilla de letras; para sumar una, agregala ahí y usala en un paso de `content.ts`.
+- `src/lib/blocks.ts`: dibuja el tablero y los bloques que viajan de una figura a la otra según el scroll. Se ubican solos según dónde estén en la página las figuras (`data-figure`) y los textos (`data-text`), donde se aclaran para que se pueda leer.
+- `src/lib/scores.ts`: récord de cada persona, en su navegador.
 
 Cada push a `main` publica el sitio con GitHub Actions.

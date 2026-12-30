@@ -1,0 +1,120 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { createBlocks, HOME } from "@/lib/blocks";
+import type { Content } from "@/lib/content";
+import { Game as Rules } from "@/lib/game";
+import { readRecord, saveRecord } from "@/lib/scores";
+
+const SWIPE = 20; // px de costado que mueven la pieza un lugar
+
+export function Game({ t }: { t: Content["game"] }) {
+  const layer = useRef<HTMLCanvasElement>(null);
+  const board = useRef<HTMLCanvasElement>(null);
+  const game = useRef<Rules>(null);
+  const wake = useRef(() => {});
+  const touch = useRef<{ x: number; y: number; moved: boolean }>(null);
+  const [now, setNow] = useState({ human: false, over: false, score: 0 });
+  const [record, setRecord] = useState(0);
+
+  useEffect(() => {
+    const g = new Rules();
+    game.current = g;
+    let best = readRecord();
+    setRecord(best);
+    g.onChange = () => {
+      setNow({ human: g.human, over: g.over, score: g.score });
+      if (!g.human || g.score <= best) return;
+      best = g.score;
+      setRecord(best);
+      saveRecord(best);
+    };
+    const blocks = createBlocks(layer.current!, board.current!, g, () => false);
+    wake.current = blocks.wake;
+    return blocks.stop;
+  }, []);
+
+  const start = (human: boolean) => {
+    game.current?.start(human);
+    wake.current();
+  };
+  /** El primer toque empieza una partida nueva; los siguientes la manejan. */
+  const play = (action: (g: Rules) => void) => {
+    const g = game.current;
+    if (!g || g.over) return;
+    if (window.scrollY > HOME) window.scrollTo({ top: 0, behavior: "smooth" });
+    if (g.human) action(g);
+    else g.start(true);
+    wake.current();
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const action = {
+      ArrowLeft: (g: Rules) => g.move(-1),
+      ArrowRight: (g: Rules) => g.move(1),
+      ArrowUp: (g: Rules) => g.rotate(),
+      ArrowDown: (g: Rules) => g.fall(),
+      Enter: () => {},
+    }[e.key];
+    if (!action || window.scrollY > HOME) return; // más abajo, las flechas mueven la página
+    e.preventDefault();
+    play(action);
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    const from = touch.current;
+    if (!from) return;
+    while (Math.abs(e.clientX - from.x) >= SWIPE) {
+      const side = Math.sign(e.clientX - from.x);
+      play((g) => g.move(side));
+      from.x += side * SWIPE;
+      from.moved = true;
+    }
+  };
+  const onPointerUp = (e: React.PointerEvent) => {
+    const from = touch.current;
+    touch.current = null;
+    if (from && !from.moved && Math.abs(e.clientY - from.y) < 10) play((g) => g.rotate());
+  };
+
+  const ended = now.human && now.over;
+  return (
+    <div className="game">
+      <canvas className="layer" ref={layer} aria-hidden="true" />
+      <div className="board">
+        <canvas
+          ref={board}
+          tabIndex={0}
+          role="application"
+          aria-label={t.help}
+          onKeyDown={onKeyDown}
+          onPointerDown={(e) => { touch.current = { x: e.clientX, y: e.clientY, moved: false }; }}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={() => { touch.current = null; }}
+          onPointerLeave={() => { touch.current = null; }}
+        />
+        {ended && (
+          <div className="panel" role="status">
+            <strong>{t.result.replace("{n}", now.score.toLocaleString(t.locale))}</strong>
+            <p>{now.score > 0 && now.score >= record ? t.newRecord : `${t.record}: ${record.toLocaleString(t.locale)}`}</p>
+            <button type="button" className="button" onClick={() => start(true)}>{t.again}</button>
+            <button type="button" className="button plain" onClick={() => start(false)}>{t.close}</button>
+          </div>
+        )}
+      </div>
+      <div className="side">
+        <p className="who">{now.human ? t.you : t.bot}</p>
+        <dl>
+          <div><dt>{t.score}</dt><dd>{now.score.toLocaleString(t.locale)}</dd></div>
+          <div><dt>{t.record}</dt><dd>{record.toLocaleString(t.locale)}</dd></div>
+        </dl>
+        <button type="button" aria-label={t.left} onClick={() => play((g) => g.move(-1))}>←</button>
+        <button type="button" aria-label={t.turn} onClick={() => play((g) => g.rotate())}>↻</button>
+        <button type="button" aria-label={t.right} onClick={() => play((g) => g.move(1))}>→</button>
+        <button type="button" className="main" disabled={ended} onClick={() => (now.human ? game.current?.finish() : start(true))}>
+          {now.human ? t.finish : t.play}
+        </button>
+      </div>
+    </div>
+  );
+}
