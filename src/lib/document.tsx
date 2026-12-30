@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import { Overpass, Overpass_Mono } from "next/font/google";
+import { Overpass } from "next/font/google";
 import { content, type Lang } from "./content";
 import "@/app/globals.css";
 
 const sans = Overpass({ subsets: ["latin"], variable: "--sans" });
-const mono = Overpass_Mono({ subsets: ["latin"], variable: "--mono" });
 
 const SITE = "https://frandiaz99.github.io/my-portafolio";
 
@@ -21,7 +20,7 @@ export function metadataFor(lang: Lang): Metadata {
 
 export function Document({ lang, children }: { lang: Lang; children: React.ReactNode }) {
   return (
-    <html lang={lang} className={`${sans.variable} ${mono.variable}`}>
+    <html lang={lang} className={sans.variable}>
       <body>{children}</body>
     </html>
   );

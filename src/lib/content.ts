@@ -8,7 +8,7 @@ export const LINKS = {
   email: "fdmalbran@gmail.com",
 };
 
-export const REPOS = {
+const REPOS = {
   seguros: "https://github.com/frandiaz99/IA-seguros",
   racional: "https://github.com/frandiaz99/vialidad_grafo",
 };
