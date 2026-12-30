@@ -21,6 +21,7 @@ const es = {
     "Construyo agentes con LLM, sistemas RAG y APIs en Python, y compruebo que funcionen con evaluaciones y tests. La Plata, Argentina.",
   switchTo: "English",
   claim: "Construyo agentes de IA y mido si funcionan.",
+  cv: { label: "Ver CV", url: "/my-portafolio/francisco-diaz-malbran-cv-es.pdf" },
   game: {
     locale: "es-AR",
     help: "Desarme, un juego de bloques. Flechas a los costados para mover, arriba para girar y abajo para bajar.",
@@ -82,6 +83,7 @@ const en: Content = {
     "I build LLM agents, RAG systems and APIs in Python, and check that they work with evals and tests. La Plata, Argentina.",
   switchTo: "Español",
   claim: "I build AI agents and measure whether they work.",
+  cv: { label: "Résumé", url: "/my-portafolio/francisco-diaz-malbran-cv-en.pdf" },
   game: {
     locale: "en-US",
     help: "Desarme, a block game. Side arrows to move, up to turn and down to drop.",

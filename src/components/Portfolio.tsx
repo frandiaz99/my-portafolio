@@ -14,7 +14,8 @@ export function Portfolio({ lang }: { lang: Lang }) {
           <h1>Francisco Diaz Malbran</h1>
           <p>{t.claim}</p>
           <p className="actions">
-            <a className="button" href={LINKS.linkedin}>LinkedIn</a>
+            <a className="button" href={t.cv.url}>{t.cv.label}</a>
+            <a className="button plain" href={LINKS.linkedin}>LinkedIn</a>
             <a className="button plain" href={LINKS.github}>GitHub</a>
             <Link className="language" href={other === "en" ? "/en/" : "/"} lang={other} hrefLang={other}>{t.switchTo}</Link>
           </p>
