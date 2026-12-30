@@ -2,6 +2,11 @@ import type { FigureName } from "./figures";
 
 export type Lang = "es" | "en";
 
+export const LANGS: { code: Lang; name: string; href: string }[] = [
+  { code: "es", name: "Español", href: "/" },
+  { code: "en", name: "English", href: "/en/" },
+];
+
 export const LINKS = {
   github: "https://github.com/frandiaz99",
   linkedin: "https://www.linkedin.com/in/francisco-diaz-malbran",
@@ -19,9 +24,8 @@ const es = {
   title: "Francisco Diaz Malbran, AI Engineer y desarrollador full stack",
   description:
     "Construyo agentes con LLM, sistemas RAG y APIs en Python, y compruebo que funcionen con evaluaciones y tests. La Plata, Argentina.",
-  switchTo: "English",
+  language: "Idioma",
   claim: "Construyo agentes de IA y mido si funcionan.",
-  cv: { label: "Ver CV", url: "/my-portafolio/francisco-diaz-malbran-cv-es.pdf" },
   game: {
     locale: "es-AR",
     help: "Desarme, un juego de bloques. Flechas a los costados para mover, arriba para girar y abajo para bajar.",
@@ -67,7 +71,7 @@ const es = {
     {
       figure: "notebook",
       title: "Hoy desarrollo full stack.",
-      text: "Desde abril de 2026, en el Ministerio de Economía de la Provincia de Buenos Aires. React, C# y MySQL.",
+      text: "Desde abril de 2026, en el Ministerio de Economía de la Provincia de Buenos Aires, con React y C#. Migramos la base de datos de MySQL a Oracle.",
     },
     {
       figure: "robot",
@@ -78,8 +82,20 @@ const es = {
   projects: {
     title: "Dos proyectos",
     list: [
-      { name: "IA-seguros", url: REPOS.seguros, text: "Responde si tu seguro te cubre y cita la cláusula." },
-      { name: "Racional API", url: REPOS.racional, text: "Calcula desagües pluviales. Antes era un programa en Fortran." },
+      {
+        name: "IA-seguros",
+        url: REPOS.seguros,
+        text: "Le preguntás si tu seguro de auto te cubre algo, como el granizo, y te responde citando la cláusula.",
+        proof: "Lo probé con 31 consultas: al principio respondía bien 22 y ahora, 28.",
+        stack: "Hecho con Python, LangGraph y RAG",
+      },
+      {
+        name: "Racional API",
+        url: REPOS.racional,
+        text: "Calcula de qué tamaño tienen que ser los caños para que la lluvia no inunde la calle.",
+        proof: "Pasé a Python un programa de los años 80. En dos redes reales da lo mismo que el original.",
+        stack: "Hecho con Python, FastAPI y Docker",
+      },
     ],
   },
   contact: {
@@ -95,9 +111,8 @@ const en: Content = {
   title: "Francisco Diaz Malbran, AI engineer and full stack developer",
   description:
     "I build LLM agents, RAG systems and APIs in Python, and check that they work with evals and tests. La Plata, Argentina.",
-  switchTo: "Español",
+  language: "Language",
   claim: "I build AI agents and measure whether they work.",
-  cv: { label: "Résumé", url: "/my-portafolio/francisco-diaz-malbran-cv-en.pdf" },
   game: {
     locale: "en-US",
     help: "Desarme, a block game. Side arrows to move, up to turn and down to drop.",
@@ -143,7 +158,7 @@ const en: Content = {
     {
       figure: "notebook",
       title: "Now I’m a full stack developer.",
-      text: "Since April 2026, at the Ministry of Economy of the Province of Buenos Aires. React, C# and MySQL.",
+      text: "Since April 2026, at the Ministry of Economy of the Province of Buenos Aires, with React and C#. We moved the database from MySQL to Oracle.",
     },
     {
       figure: "robot",
@@ -154,8 +169,20 @@ const en: Content = {
   projects: {
     title: "Two projects",
     list: [
-      { name: "IA-seguros", url: REPOS.seguros, text: "Tells you if your car insurance covers you, and cites the clause." },
-      { name: "Racional API", url: REPOS.racional, text: "Sizes storm drains. It used to be a Fortran program." },
+      {
+        name: "IA-seguros",
+        url: REPOS.seguros,
+        text: "Ask if your car insurance covers something, like hail, and it answers citing the clause.",
+        proof: "I tested it with 31 questions: it used to get 22 right and now it gets 28.",
+        stack: "Built with Python, LangGraph and RAG",
+      },
+      {
+        name: "Racional API",
+        url: REPOS.racional,
+        text: "Works out how big the pipes need to be so rain doesn’t flood the street.",
+        proof: "I rewrote a 1980s program in Python. On two real networks, it matches the original.",
+        stack: "Built with Python, FastAPI and Docker",
+      },
     ],
   },
   contact: {

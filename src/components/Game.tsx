@@ -46,6 +46,8 @@ export function Game({ t }: { t: Content["game"] }) {
   const start = (human: boolean) => {
     show(false);
     game.current?.start(human);
+    // Sin esto el foco queda en el botón, que pasa a ser "Terminar", y la barra espaciadora corta la partida.
+    if (human) board.current?.focus({ preventScroll: true });
     wake.current();
   };
   /** El primer toque empieza una partida nueva; los siguientes la manejan. */
@@ -58,18 +60,33 @@ export function Game({ t }: { t: Content["game"] }) {
     wake.current();
   };
 
-  const onKeyDown = (e: React.KeyboardEvent) => {
+  // Se escucha en toda la página: durante una partida las flechas son del juego, esté donde esté el foco.
+  const onKey = (e: KeyboardEvent) => {
+    const g = game.current;
+    if (!g || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    const onBoard = e.target === board.current;
+    if (!g.human && !onBoard) return;
+    if (window.scrollY > window.innerHeight / 2) return; // si se fue a leer más abajo, mueven la página
     const action = {
-      ArrowLeft: (g: Rules) => g.move(-1),
-      ArrowRight: (g: Rules) => g.move(1),
-      ArrowUp: (g: Rules) => g.rotate(),
-      ArrowDown: (g: Rules) => g.fall(),
-      Enter: () => {},
+      ArrowLeft: () => g.move(-1),
+      ArrowRight: () => g.move(1),
+      ArrowUp: () => g.rotate(),
+      ArrowDown: () => g.fall(),
+      ...(onBoard && { Enter: () => {}, " ": () => {} }), // en un botón, estas dos lo aprietan
     }[e.key];
-    if (!action || window.scrollY > HOME) return; // más abajo, las flechas mueven la página
-    e.preventDefault();
+    if (!action) return;
+    // Al terminar, una flecha que quedó apretada tampoco tiene que mover la página.
+    if (!g.over || e.repeat) e.preventDefault();
     play(action);
   };
+  const keys = useRef(onKey);
+  useEffect(() => { keys.current = onKey; });
+  useEffect(() => {
+    const listen = (e: KeyboardEvent) => keys.current(e);
+    window.addEventListener("keydown", listen);
+    return () => window.removeEventListener("keydown", listen);
+  }, []);
+
   const onPointerMove = (e: React.PointerEvent) => {
     const from = touch.current;
     if (!from) return;
@@ -96,7 +113,6 @@ export function Game({ t }: { t: Content["game"] }) {
           tabIndex={0}
           role="application"
           aria-label={t.help}
-          onKeyDown={onKeyDown}
           onPointerDown={(e) => { touch.current = { x: e.clientX, y: e.clientY, moved: false }; }}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}

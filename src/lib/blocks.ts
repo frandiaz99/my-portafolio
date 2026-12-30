@@ -1,14 +1,25 @@
 // Dibuja el tablero y los bloques que caen de una figura a la siguiente según el scroll.
 // Las figuras armadas son SVG de la página: acá solo se dibuja el viaje entre una y otra.
+// En el camino puede haber una ronda (`data-ring`): los bloques rodean cada elemento de la lista, dan una vuelta y siguen.
 import { COLS, ROWS, type Game } from "./game";
-import { GAP, PALETTE, ROUND, figureCells, type FigureName, type RGB } from "./figures";
+import { GAP, PALETTE, ROUND, figureCells, type Color, type FigureName, type RGB } from "./figures";
 
 type Spot = { x: number; y: number; color: RGB; /** 0 en la base de la figura, 1 arriba */ rise: number };
 type Zone = { left: number; right: number; top: number; bottom: number };
+type Box = { x: number; y: number; w: number; h: number };
+type Stop = {
+  /** Scroll en el que los bloques salen hacia acá, en el que llegan y en el que se van. */
+  from: number; to: number; leave: number;
+  cell: number;
+  spots: Spot[];
+  /** Solo en una ronda: dónde está el bloque `i` cuando va por la parte `lap` de la vuelta, de 0 a 1. */
+  orbit?: (i: number, lap: number) => { x: number; y: number };
+};
 
 export const HOME = 6; // hasta este scroll, en px, el tablero está armado y se juega
 const FADE = 34; // px en los que un bloque se aclara al entrar en un texto
 const PALE = 0.66; // cuánto se aclara hacia el blanco detrás del texto
+const RING: Color[] = ["b", "y", "r", "g", "p", "o", "c"]; // colores de la ronda, de a cuatro bloques
 
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -18,12 +29,24 @@ function seeded(seed: number) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
 
+const around = (b: Box) => 2 * (b.w + b.h);
+
+/** Punto del borde de una caja a `s` px de su esquina superior izquierda, en el sentido del reloj. */
+function onEdge({ x, y, w, h }: Box, s: number) {
+  s %= 2 * (w + h);
+  if (s < w) return { x: x + s, y };
+  if (s < w + h) return { x: x + w, y: y + s - w };
+  if (s < 2 * w + h) return { x: x + 2 * w + h - s, y: y + h };
+  return { x, y: y + 2 * (w + h) - s };
+}
+
 export function createBlocks(layer: HTMLCanvasElement, board: HTMLCanvasElement, game: Game, paused: () => boolean) {
   const still = window.matchMedia("(prefers-reduced-motion: reduce)");
   const sky = layer.getContext("2d")!, desk = board.getContext("2d")!;
   const random = seeded(7);
 
-  const figures = Array.from(document.querySelectorAll<SVGSVGElement>("[data-figure]"), (el) => {
+  const marks = Array.from(document.querySelectorAll<SVGSVGElement | HTMLElement>("[data-figure], [data-ring]"), (el) => {
+    if (!(el instanceof SVGSVGElement)) return { el };
     const cells = figureCells(el.dataset.figure as FigureName);
     for (let i = cells.length - 1; i > 0; i--) {
       const j = Math.floor(random() * (i + 1));
@@ -31,12 +54,12 @@ export function createBlocks(layer: HTMLCanvasElement, board: HTMLCanvasElement,
     }
     return { el, cells, last: Math.max(...cells.map((c) => c.y)) };
   });
-  const count = Math.max(0, ...figures.map((f) => f.cells.length));
+  const count = Math.max(0, ...marks.map((m) => m.cells?.length ?? 0));
   const quirks = Array.from({ length: count }, () => ({ late: random(), drift: random() - 0.5, spin: random() < 0.5 ? 1 : -1 }));
 
   let ratio = 1, width = 0, height = 0;
   let home = { x: 0, y: 0, cell: 20 };
-  let stops: { from: number; to: number; cell: number; spots: Spot[] }[] = [];
+  let stops: Stop[] = [];
   let zones: Zone[] = [];
 
   const layout = () => {
@@ -48,7 +71,7 @@ export function createBlocks(layer: HTMLCanvasElement, board: HTMLCanvasElement,
     board.width = Math.round(board.clientWidth * ratio);
     board.height = Math.round(board.clientHeight * ratio);
 
-    const place = (el: Element) => {
+    const place = (el: Element): Box => {
       const r = el.getBoundingClientRect();
       return { x: r.left, y: r.top + window.scrollY, w: r.width, h: r.height };
     };
@@ -60,20 +83,45 @@ export function createBlocks(layer: HTMLCanvasElement, board: HTMLCanvasElement,
     });
     const view = window.innerHeight;
     const end = document.documentElement.scrollHeight - view;
-    let above = 0;
-    stops = figures.map(({ el, cells, last }, i) => {
-      const r = place(el), cell = r.w / el.viewBox.baseVal.width;
+    stops = [];
+    for (const { el, cells, last } of marks) {
+      const r = place(el), before = stops.at(-1);
       // Sale cuando la figura anterior está por irse y llega cuando esta ya se ve.
-      const from = i ? above - view * 0.1 : HOME;
-      const to = Math.min(end - 2, Math.max(from + view * 0.35, r.y - view * 0.46));
-      above = r.y;
-      return {
-        from, to, cell,
+      const from = before ? before.leave : HOME;
+      if (!cells) {
+        const middle = r.y + r.h / 2;
+        const to = Math.max(from + view * 0.35, middle - view * 0.68);
+        const leave = Math.max(to + view * 0.3, middle - view * 0.24);
+        stops.push({ from, to, leave, ...ring(Array.from(el.children, place), before?.cell ?? home.cell) });
+        continue;
+      }
+      const cell = r.w / el.viewBox.baseVal.width;
+      stops.push({
+        from, cell,
+        to: Math.min(end - 2, Math.max(from + view * 0.35, r.y - view * 0.46)),
+        leave: r.y - view * 0.1,
         spots: cells.map((c) => ({
           x: r.x + (c.x + 0.5) * cell, y: r.y + (c.y + 0.5) * cell, color: PALETTE[c.color], rise: 1 - c.y / last,
         })),
-      };
+      });
+    }
+  };
+
+  /** Reparte los bloques sobre el borde de las cajas, parejos y más chicos que en las figuras. */
+  const ring = (boxes: Box[], size: number): Pick<Stop, "cell" | "spots" | "orbit"> => {
+    const total = boxes.reduce((sum, b) => sum + around(b), 0);
+    let left = count;
+    const seats = boxes.flatMap((box, k) => {
+      const n = k === boxes.length - 1 ? left : Math.round((count * around(box)) / total);
+      left -= n;
+      return Array.from({ length: n }, (_, j) => ({ box, part: j / n, color: PALETTE[RING[Math.floor(j / 4) % RING.length]] }));
     });
+    const orbit = (i: number, lap: number) => onEdge(seats[i].box, (seats[i].part + lap) * around(seats[i].box));
+    return {
+      cell: Math.min(size * 0.75, total / count),
+      spots: seats.map(({ part, color }, i) => ({ ...orbit(i, 0), color, rise: part })),
+      orbit,
+    };
   };
 
   const square = (ctx: CanvasRenderingContext2D, x: number, y: number, cell: number, [r, g, b]: RGB, white = 0, angle = 0) => {
@@ -138,6 +186,14 @@ export function createBlocks(layer: HTMLCanvasElement, board: HTMLCanvasElement,
     });
   };
 
+  /** La vuelta alrededor de cada caja. Termina donde empezó, y de ahí salen hacia la figura que sigue. */
+  const drawRing = ({ cell, spots, orbit }: Stop, lap: number, scroll: number) => {
+    spots.forEach(({ color }, i) => {
+      const { x, y } = orbit!(i, smooth(lap));
+      square(sky, x, y - scroll, cell, color);
+    });
+  };
+
   let raf = 0, last = 0, eased = window.scrollY, rest = 0;
   const frame = (now: number) => {
     const gone = Math.max(0, now - last), dt = Math.min(60, gone);
@@ -160,13 +216,18 @@ export function createBlocks(layer: HTMLCanvasElement, board: HTMLCanvasElement,
       stop = i;
       progress = clamp((eased - s.from) / (s.to - s.from));
     });
-    const falling = !atHome && stops.length > 0 && progress > 0 && progress < 1;
+    const here = stops[stop];
+    // Una ronda no tiene SVG: se dibuja acá también cuando los bloques ya llegaron.
+    const falling = !atHome && here && progress < 1 && (progress > 0 || stops[stop - 1]?.orbit);
+    const circling = !atHome && here?.orbit && progress >= 1;
 
     drawBoard(atHome || !stops.length, still.matches ? 1 : clamp(1 - eased / 120));
     sky.setTransform(ratio, 0, 0, ratio, 0, 0);
     sky.clearRect(0, 0, width, height);
     if (falling) drawFall(stop, progress, scroll);
-    figures.forEach(({ el }, i) => {
+    if (circling) drawRing(here, clamp((eased - here.to) / (here.leave - here.to)), scroll);
+    marks.forEach(({ el, cells }, i) => {
+      if (!cells) return;
       const whole = still.matches || (!atHome && ((i === stop && progress >= 1) || (i === stop - 1 && progress <= 0)));
       el.style.visibility = whole ? "visible" : "hidden";
     });
@@ -199,7 +260,7 @@ export function createBlocks(layer: HTMLCanvasElement, board: HTMLCanvasElement,
       watch.disconnect();
       window.removeEventListener("scroll", wake);
       still.removeEventListener("change", wake);
-      figures.forEach(({ el }) => (el.style.visibility = ""));
+      marks.forEach(({ el }) => (el.style.visibility = ""));
     },
   };
 }

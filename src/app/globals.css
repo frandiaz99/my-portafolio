@@ -3,7 +3,7 @@
   --ink: #15171c;
   --edge: clamp(1.25rem, 5vw, 5rem);
   /* Lado de un bloque: en el tablero entra a lo ancho y deja ver el nombre abajo */
-  --cell: clamp(17px, min((100vw - 2 * var(--edge) - 5.5rem) / 10, (100svh - 17.5rem) / 14), 42px);
+  --cell: clamp(17px, min((100vw - 2 * var(--edge) - 5.5rem) / 10, (100svh - 19.5rem) / 14), 42px);
   --figure: min(234px, 70vw);
 }
 
@@ -36,10 +36,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .button.plain { background: #fff; color: var(--ink); }
 .button:hover { background: #2456e6; border-color: #2456e6; color: #fff; }
-.language { padding: 0.62rem 0.5rem 0.5rem; font-size: 0.9375rem; font-weight: 700; line-height: 1.2; }
 
-.hero { display: grid; gap: 1.1rem; padding: 1.25rem var(--edge) 0; }
+.hero { position: relative; display: grid; gap: 1.1rem; padding: 0.9rem var(--edge) 0; }
 .hero > .game { order: -1; }
+.hero > .languages { order: -2; }
+.languages { display: flex; justify-content: flex-end; gap: 1rem; margin-bottom: -0.35rem; font-size: 0.9375rem; line-height: 1.2; }
+.languages a { font-weight: 700; }
+.languages a:hover { color: #2456e6; }
+.languages span { color: #5f6673; }
 
 /* Juego */
 .layer { position: fixed; z-index: -1; top: 0; left: 0; width: 100%; height: 100lvh; pointer-events: none; }
@@ -77,9 +81,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* Recorrido */
 .step { display: grid; gap: 1.5rem; justify-items: center; align-content: center; min-height: 92svh; padding: 3rem var(--edge); }
 .step .text { width: 100%; }
-.projects { display: grid; align-content: center; min-height: 80svh; padding: 3rem var(--edge); }
-.projects ul { display: grid; gap: 1.75rem; margin: 0.9rem 0 0; padding: 0; list-style: none; }
-.projects li { display: grid; gap: 0.4rem; align-content: start; }
+.projects { display: grid; align-content: center; min-height: 100svh; padding: 3rem var(--edge); }
+/* Los bloques dan la vuelta sobre el borde de cada li: el relleno es el aire entre ellos y el texto */
+.projects ul { --air: 0.8rem; display: grid; gap: 1.5rem; margin: 1.5rem calc(-1 * var(--air)) 0; padding: 0; list-style: none; }
+.projects li { display: grid; gap: 0.4rem; align-content: start; justify-items: start; padding: 1.4rem var(--air) 1.2rem; }
+.projects .proof { font-weight: 700; }
+.projects .stack { color: #5f6673; font-size: 0.9em; }
 .projects h3 a { text-decoration-thickness: 2px; }
 .projects h3 a:hover { color: #2456e6; }
 .figure { display: block; width: var(--figure); height: auto; }
@@ -92,7 +99,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   body { font-size: 1.25rem; }
   .hero { grid-template-columns: 1fr auto; gap: var(--edge); align-items: center; min-height: 100svh; padding-block: 2rem; }
   .hero > .game { order: 0; }
-  .actions, .button, .language { font-size: 1.0625rem; }
+  .hero > .languages { position: absolute; top: 1.1rem; right: var(--edge); margin: 0; }
+  .actions, .button, .languages { font-size: 1.0625rem; }
   .side { width: 5.5rem; font-size: 1rem; }
   .side dd { font-size: 1.75rem; }
   .side .main, .side .word { font-size: 1rem; }
@@ -101,6 +109,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .panel li { padding-block: 0.2rem 0.1rem; }
   .step { grid-template-columns: 1fr 1fr; gap: var(--edge); align-items: center; }
   .step:nth-child(even of .step) .figure { order: 1; }
-  .projects ul { grid-template-columns: 1fr 1fr; gap: var(--edge); margin-top: 1.5rem; }
+  .projects ul { --air: 2.25rem; grid-template-columns: 1fr 1fr; gap: 3rem; margin-top: 2.5rem; }
+  .projects li { padding-block: 2.6rem 2.2rem; }
   .projects .text { justify-items: stretch; }
 }

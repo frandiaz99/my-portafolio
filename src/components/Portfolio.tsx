@@ -1,23 +1,27 @@
 import Link from "next/link";
-import { content, LINKS, type Lang } from "@/lib/content";
+import { content, LANGS, LINKS, type Lang } from "@/lib/content";
 import { Figure } from "./Figure";
 import { Game } from "./Game";
 
 export function Portfolio({ lang }: { lang: Lang }) {
   const t = content[lang];
-  const other: Lang = lang === "es" ? "en" : "es";
 
   return (
     <main>
       <header className="hero">
+        <nav className="languages" aria-label={t.language}>
+          {LANGS.map(({ code, name, href }) =>
+            code === lang
+              ? <span key={code} aria-current="true">{name}</span>
+              : <Link key={code} href={href} lang={code} hrefLang={code}>{name}</Link>,
+          )}
+        </nav>
         <div className="text" data-text>
           <h1>Francisco Diaz Malbran</h1>
           <p>{t.claim}</p>
           <p className="actions">
-            <a className="button" href={t.cv.url}>{t.cv.label}</a>
-            <a className="button plain" href={LINKS.linkedin}>LinkedIn</a>
+            <a className="button" href={LINKS.linkedin}>LinkedIn</a>
             <a className="button plain" href={LINKS.github}>GitHub</a>
-            <Link className="language" href={other === "en" ? "/en/" : "/"} lang={other} hrefLang={other}>{t.switchTo}</Link>
           </p>
         </div>
         <Game t={t.game} />
@@ -34,13 +38,15 @@ export function Portfolio({ lang }: { lang: Lang }) {
       ))}
 
       <section className="projects">
-        <div className="text" data-text>
-          <h2>{t.projects.title}</h2>
-          <ul>
-            {t.projects.list.map(({ name, url, text }) => (
+        <div className="text">
+          <h2 data-text>{t.projects.title}</h2>
+          <ul data-ring>
+            {t.projects.list.map(({ name, url, text, proof, stack }) => (
               <li key={name}>
-                <h3><a href={url}>{name}</a></h3>
-                <p>{text}</p>
+                <h3 data-text><a href={url}>{name}</a></h3>
+                <p data-text>{text}</p>
+                <p data-text className="proof">{proof}</p>
+                <p data-text className="stack">{stack}</p>
               </li>
             ))}
           </ul>
