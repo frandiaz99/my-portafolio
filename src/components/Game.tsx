@@ -5,6 +5,7 @@ import { createBlocks, HOME } from "@/lib/blocks";
 import type { Content } from "@/lib/content";
 import { Game as Rules } from "@/lib/game";
 import { readRecord, saveRecord } from "@/lib/scores";
+import { markPlayed } from "@/lib/visit";
 import { Ranking } from "./Ranking";
 
 const SWIPE = 20; // px de costado que mueven la pieza un lugar
@@ -46,6 +47,7 @@ export function Game({ t }: { t: Content["game"] }) {
   const start = (human: boolean) => {
     show(false);
     game.current?.start(human);
+    if (human) markPlayed();
     // Sin esto el foco queda en el botón, que pasa a ser "Terminar", y la barra espaciadora corta la partida.
     if (human) board.current?.focus({ preventScroll: true });
     wake.current();
@@ -56,7 +58,10 @@ export function Game({ t }: { t: Content["game"] }) {
     if (!g || g.over || paused.current) return;
     if (window.scrollY > HOME) window.scrollTo({ top: 0, behavior: "smooth" });
     if (g.human) action(g);
-    else g.start(true);
+    else {
+      g.start(true);
+      markPlayed();
+    }
     wake.current();
   };
 

@@ -13,7 +13,7 @@ type Props = {
   onClose: () => void;
 };
 
-/** Panel sobre el tablero: al terminar pide las iniciales y después muestra los diez mejores. */
+/** Panel sobre el tablero: al terminar pide las iniciales y después muestra los diez mejores y a quien jugó. */
 export function Ranking({ t, result, record, onPlay, onClose }: Props) {
   const [initials, setInitials] = useState(readInitials);
   const [listing, setListing] = useState(!result);
@@ -67,12 +67,13 @@ export function Ranking({ t, result, record, onPlay, onClose }: Props) {
         {Array.isArray(top) && top.length > 0 && (
           <ol>
             {top.map((e) => (
-              <li key={e.initials} className={place > 0 && e.initials === initials ? "mine" : undefined}>
+              <li key={e.place} className={e.mine ? "mine" : undefined}>
                 <span>{e.place}</span><span>{e.initials}</span><span>{number(e.score)}</span>
               </li>
             ))}
           </ol>
         )}
+        {Array.isArray(top) && top.length > 0 && <p>{(top[0].players === 1 ? t.player : t.players).replace("{n}", number(top[0].players))}</p>}
         {buttons}
       </div>
     );

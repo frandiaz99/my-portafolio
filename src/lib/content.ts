@@ -49,6 +49,8 @@ const es = {
     save: "Guardar",
     sending: "Guardando",
     loading: "Cargando…",
+    player: "Ya jugó {n} persona.",
+    players: "Ya jugaron {n} personas.",
     empty: "Todavía no jugó nadie. Estrenalo.",
     offline: "El ranking no responde.",
     problems: {
@@ -103,6 +105,7 @@ const es = {
     text: "Busco sumarme a un equipo que construya productos con IA. Escribime y coordinamos una charla.",
     mail: "Mail",
   },
+  visits: "Este sitio cuenta visitas anónimas: cuánto duran, hasta dónde llegan y si juegan.",
 };
 
 export type Content = typeof es;
@@ -136,6 +139,8 @@ const en: Content = {
     save: "Save",
     sending: "Saving",
     loading: "Loading…",
+    player: "{n} person has played.",
+    players: "{n} people have played.",
     empty: "Nobody has played yet. Be the first.",
     offline: "The ranking isn’t responding.",
     problems: {
@@ -190,6 +195,7 @@ const en: Content = {
     text: "I’m looking to join a team that builds AI products. Write to me and we’ll set up a call.",
     mail: "Email",
   },
+  visits: "This site counts anonymous visits: how long they last, how far they get and whether they play.",
 };
 
 export const content: Record<Lang, Content> = { es, en };

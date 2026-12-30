@@ -2,13 +2,14 @@ import Link from "next/link";
 import { content, LANGS, LINKS, type Lang } from "@/lib/content";
 import { Figure } from "./Figure";
 import { Game } from "./Game";
+import { Measure } from "./Measure";
 
 export function Portfolio({ lang }: { lang: Lang }) {
   const t = content[lang];
 
   return (
     <main>
-      <header className="hero">
+      <header className="hero" data-part="portada">
         <nav className="languages" aria-label={t.language}>
           {LANGS.map(({ code, name, href }) =>
             code === lang
@@ -28,7 +29,7 @@ export function Portfolio({ lang }: { lang: Lang }) {
       </header>
 
       {t.steps.map((step) => (
-        <section className="step" key={step.figure}>
+        <section className="step" key={step.figure} data-part={step.figure}>
           <Figure name={step.figure} />
           <div className="text" data-text>
             <h2>{step.title}</h2>
@@ -37,7 +38,7 @@ export function Portfolio({ lang }: { lang: Lang }) {
         </section>
       ))}
 
-      <section className="projects">
+      <section className="projects" data-part="proyectos">
         <div className="text">
           <h2 data-text>{t.projects.title}</h2>
           <ul data-ring>
@@ -53,7 +54,7 @@ export function Portfolio({ lang }: { lang: Lang }) {
         </div>
       </section>
 
-      <section className="step">
+      <section className="step" data-part="contacto">
         <Figure name="telefono" />
         <div className="text" data-text>
           <h2>{t.contact.title}</h2>
@@ -64,6 +65,9 @@ export function Portfolio({ lang }: { lang: Lang }) {
           </p>
         </div>
       </section>
+
+      <footer>{t.visits}</footer>
+      <Measure lang={lang} />
     </main>
   );
 }
