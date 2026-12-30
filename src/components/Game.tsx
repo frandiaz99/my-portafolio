@@ -5,6 +5,7 @@ import { createBlocks, HOME } from "@/lib/blocks";
 import type { Content } from "@/lib/content";
 import { Game as Rules } from "@/lib/game";
 import { readRecord, saveRecord } from "@/lib/scores";
+import { Ranking } from "./Ranking";
 
 const SWIPE = 20; // px de costado que mueven la pieza un lugar
 
@@ -14,7 +15,9 @@ export function Game({ t }: { t: Content["game"] }) {
   const game = useRef<Rules>(null);
   const wake = useRef(() => {});
   const touch = useRef<{ x: number; y: number; moved: boolean }>(null);
-  const [now, setNow] = useState({ human: false, over: false, score: 0 });
+  const paused = useRef(false);
+  const [open, setOpen] = useState(false);
+  const [now, setNow] = useState({ human: false, over: false, score: 0, lines: 0, time: 0 });
   const [record, setRecord] = useState(0);
 
   useEffect(() => {
@@ -23,25 +26,32 @@ export function Game({ t }: { t: Content["game"] }) {
     let best = readRecord();
     setRecord(best);
     g.onChange = () => {
-      setNow({ human: g.human, over: g.over, score: g.score });
+      setNow({ human: g.human, over: g.over, score: g.score, lines: g.lines, time: g.time });
       if (!g.human || g.score <= best) return;
       best = g.score;
       setRecord(best);
       saveRecord(best);
     };
-    const blocks = createBlocks(layer.current!, board.current!, g, () => false);
+    const blocks = createBlocks(layer.current!, board.current!, g, () => paused.current);
     wake.current = blocks.wake;
     return blocks.stop;
   }, []);
 
+  /** Abre o cierra el ranking; mientras tapa el tablero, el bot espera. */
+  const show = (on: boolean) => {
+    paused.current = on;
+    setOpen(on);
+    wake.current();
+  };
   const start = (human: boolean) => {
+    show(false);
     game.current?.start(human);
     wake.current();
   };
   /** El primer toque empieza una partida nueva; los siguientes la manejan. */
   const play = (action: (g: Rules) => void) => {
     const g = game.current;
-    if (!g || g.over) return;
+    if (!g || g.over || paused.current) return;
     if (window.scrollY > HOME) window.scrollTo({ top: 0, behavior: "smooth" });
     if (g.human) action(g);
     else g.start(true);
@@ -94,12 +104,10 @@ export function Game({ t }: { t: Content["game"] }) {
           onPointerLeave={() => { touch.current = null; }}
         />
         {ended && (
-          <div className="panel" role="status">
-            <strong>{t.result.replace("{n}", now.score.toLocaleString(t.locale))}</strong>
-            <p>{now.score > 0 && now.score >= record ? t.newRecord : `${t.record}: ${record.toLocaleString(t.locale)}`}</p>
-            <button type="button" className="button" onClick={() => start(true)}>{t.again}</button>
-            <button type="button" className="button plain" onClick={() => start(false)}>{t.close}</button>
-          </div>
+          <Ranking t={t} result={now} record={record} onPlay={() => start(true)} onClose={() => start(false)} />
+        )}
+        {open && !now.human && (
+          <Ranking t={t} result={null} record={record} onPlay={() => start(true)} onClose={() => show(false)} />
         )}
       </div>
       <div className="side">
@@ -108,9 +116,15 @@ export function Game({ t }: { t: Content["game"] }) {
           <div><dt>{t.score}</dt><dd>{now.score.toLocaleString(t.locale)}</dd></div>
           <div><dt>{t.record}</dt><dd>{record.toLocaleString(t.locale)}</dd></div>
         </dl>
-        <button type="button" aria-label={t.left} onClick={() => play((g) => g.move(-1))}>←</button>
-        <button type="button" aria-label={t.turn} onClick={() => play((g) => g.rotate())}>↻</button>
-        <button type="button" aria-label={t.right} onClick={() => play((g) => g.move(1))}>→</button>
+        {now.human ? (
+          <>
+            <button type="button" aria-label={t.left} disabled={ended} onClick={() => play((g) => g.move(-1))}>←</button>
+            <button type="button" aria-label={t.turn} disabled={ended} onClick={() => play((g) => g.rotate())}>↻</button>
+            <button type="button" aria-label={t.right} disabled={ended} onClick={() => play((g) => g.move(1))}>→</button>
+          </>
+        ) : (
+          <button type="button" className="word" aria-expanded={open} onClick={() => show(!open)}>{t.ranking}</button>
+        )}
         <button type="button" className="main" disabled={ended} onClick={() => (now.human ? game.current?.finish() : start(true))}>
           {now.human ? t.finish : t.play}
         </button>

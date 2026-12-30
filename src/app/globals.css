@@ -46,14 +46,30 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .game { display: flex; gap: 0.9rem; }
 .board { position: relative; flex: none; width: calc(var(--cell) * 10); height: calc(var(--cell) * 14); }
 .board canvas { display: block; width: 100%; height: 100%; border-radius: 4px; touch-action: pan-y; cursor: pointer; }
-.panel { position: absolute; inset: 0; display: grid; align-content: center; gap: 0.6rem; padding: 1rem; border: 2px solid var(--ink); border-radius: 4px; background: #fff; }
+.panel { position: absolute; inset: 0; overflow: auto; display: grid; align-content: safe center; gap: 0.6rem; padding: 0.75rem; font-size: 0.9375rem; line-height: 1.3; border: 2px solid var(--ink); border-radius: 4px; background: #fff; }
 .panel strong { font-size: 1.5rem; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; }
-.panel .button { width: 100%; }
+.panel:focus { outline: 0; }
+.panel .button { padding-inline: 0.4rem; }
+.panel .button:disabled { opacity: 0.35; pointer-events: none; }
+.panel form { display: grid; gap: 0.35rem; }
+.panel [role="alert"]:empty { display: none; }
+.panel [role="alert"] { color: #c0271d; font-weight: 700; }
+.panel label { font-weight: 700; }
+.panel .link { justify-self: start; padding: 0; border: 0; background: none; font-weight: 700; text-decoration: underline; text-underline-offset: 0.2em; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+/* 16 px como mínimo: con menos, el iPhone agranda la página al escribir */
+.panel input { width: 100%; min-width: 0; padding: 0.35rem 0.5rem 0.2rem; border: 2px solid var(--ink); border-radius: 4px; background: #fff; color: inherit; font: 800 1.125rem/1.2 var(--sans), system-ui, sans-serif; letter-spacing: 0.18em; text-transform: uppercase; }
+.panel input::placeholder { color: #9aa1ac; }
+.panel ol { display: grid; margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.panel li { display: grid; grid-template-columns: 1.6em 1fr auto; column-gap: 0.4em; padding: 0.08rem 0.35rem 0; border-radius: 3px; line-height: 1.25; }
+.panel li span:nth-child(2) { font-weight: 800; letter-spacing: 0.08em; }
+.panel li.mine { background: #ffc629; }
 .side { display: flex; flex-direction: column; gap: 0.35rem; width: 4.6rem; font-size: 0.875rem; line-height: 1.2; }
 .who { font-weight: 700; min-height: 2.4em; }
 .side dl { display: grid; gap: 0.25rem; margin-bottom: auto; }
 .side dd { font-size: 1.3rem; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .side button { flex: 0 1 2.75rem; min-height: 2.1rem; padding: 0; border: 2px solid var(--ink); border-radius: 4px; background: #fff; font-size: 1.2rem; font-weight: 700; line-height: 1; touch-action: manipulation; }
+.side .word { font-size: 0.875rem; }
 .side .main { background: var(--ink); color: #fff; font-size: 0.875rem; }
 .side button:hover { background: #2456e6; border-color: #2456e6; color: #fff; }
 .side button:disabled { opacity: 0.35; pointer-events: none; }
@@ -79,7 +95,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .actions, .button, .language { font-size: 1.0625rem; }
   .side { width: 5.5rem; font-size: 1rem; }
   .side dd { font-size: 1.75rem; }
-  .side .main { font-size: 1rem; }
+  .side .main, .side .word { font-size: 1rem; }
+  .panel { gap: 0.9rem; padding: 1.25rem; font-size: 1.0625rem; }
+  .panel strong { font-size: 2rem; }
+  .panel li { padding-block: 0.2rem 0.1rem; }
   .step { grid-template-columns: 1fr 1fr; gap: var(--edge); align-items: center; }
   .step:nth-child(even of .step) .figure { order: 1; }
   .projects ul { grid-template-columns: 1fr 1fr; gap: var(--edge); margin-top: 1.5rem; }
