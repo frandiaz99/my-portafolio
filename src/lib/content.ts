@@ -8,6 +8,11 @@ export const LINKS = {
   email: "fdmalbran@gmail.com",
 };
 
+export const REPOS = {
+  seguros: "https://github.com/frandiaz99/IA-seguros",
+  racional: "https://github.com/frandiaz99/vialidad_grafo",
+};
+
 type Step = { figure: FigureName; title: string; text: string };
 
 const es = {
@@ -39,7 +44,34 @@ const es = {
       title: "Arranqué en los seguros.",
       text: "Fui asesor durante tres años, antes de dedicarme al software.",
     },
+    {
+      figure: "catedral",
+      title: "Estudié Sistemas en La Plata.",
+      text: "Terminé la cursada en la UNLP. En la tesis mido cuánta energía consume un clúster con 8 placas NVIDIA A100.",
+    },
+    {
+      figure: "notebook",
+      title: "Hoy desarrollo full stack.",
+      text: "Desde abril de 2026, en el Ministerio de Economía de la Provincia de Buenos Aires. React, C# y MySQL.",
+    },
+    {
+      figure: "robot",
+      title: "Y armo agentes de IA.",
+      text: "En Python, con LangGraph y RAG. Los pruebo con evaluaciones y tests.",
+    },
   ] as Step[],
+  projects: {
+    title: "Dos proyectos",
+    list: [
+      { name: "IA-seguros", url: REPOS.seguros, text: "Responde si tu seguro te cubre y cita la cláusula." },
+      { name: "Racional API", url: REPOS.racional, text: "Calcula desagües pluviales. Antes era un programa en Fortran." },
+    ],
+  },
+  contact: {
+    title: "¿Hablamos?",
+    text: "Busco sumarme a un equipo que construya productos con IA. Escribime y coordinamos una charla.",
+    mail: "Mail",
+  },
 };
 
 export type Content = typeof es;
@@ -73,7 +105,34 @@ const en: Content = {
       title: "I started in insurance.",
       text: "I spent three years as an advisor before moving into software.",
     },
+    {
+      figure: "catedral",
+      title: "I studied Information Systems in La Plata.",
+      text: "I finished my coursework at UNLP, in Argentina. My thesis measures how much energy a cluster with 8 NVIDIA A100 GPUs uses.",
+    },
+    {
+      figure: "notebook",
+      title: "Now I’m a full stack developer.",
+      text: "Since April 2026, at the Ministry of Economy of the Province of Buenos Aires. React, C# and MySQL.",
+    },
+    {
+      figure: "robot",
+      title: "And I build AI agents.",
+      text: "In Python, with LangGraph and RAG. I check them with evals and tests.",
+    },
   ],
+  projects: {
+    title: "Two projects",
+    list: [
+      { name: "IA-seguros", url: REPOS.seguros, text: "Tells you if your car insurance covers you, and cites the clause." },
+      { name: "Racional API", url: REPOS.racional, text: "Sizes storm drains. It used to be a Fortran program." },
+    ],
+  },
+  contact: {
+    title: "Let’s talk",
+    text: "I’m looking to join a team that builds AI products. Write to me and we’ll set up a call.",
+    mail: "Email",
+  },
 };
 
 export const content: Record<Lang, Content> = { es, en };

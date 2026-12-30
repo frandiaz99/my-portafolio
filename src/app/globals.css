@@ -10,10 +10,11 @@
 * { box-sizing: border-box; }
 html { background: #fff; color: var(--ink); -webkit-text-size-adjust: 100%; }
 body { margin: 0; font: 500 1.0625rem/1.45 var(--sans), system-ui, sans-serif; overflow-x: clip; }
-h1, h2, p, dl, dd { margin: 0; }
-h1, h2 { font-weight: 800; letter-spacing: -0.035em; line-height: 1.02; text-wrap: balance; }
+h1, h2, h3, p, dl, dd { margin: 0; }
+h1, h2, h3 { font-weight: 800; letter-spacing: -0.035em; line-height: 1.02; text-wrap: balance; }
 h1 { font-size: clamp(2.05rem, 5.6vw, 5rem); }
 h2 { font-size: clamp(2.05rem, 4.2vw, 3.75rem); }
+h3 { font-size: clamp(1.4rem, 2.2vw, 2rem); }
 p { max-width: 34ch; text-wrap: pretty; }
 a { color: inherit; text-underline-offset: 0.2em; }
 button { font: inherit; color: inherit; cursor: pointer; }
@@ -60,6 +61,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* Recorrido */
 .step { display: grid; gap: 1.5rem; justify-items: center; align-content: center; min-height: 92svh; padding: 3rem var(--edge); }
 .step .text { width: 100%; }
+.projects { display: grid; align-content: center; min-height: 80svh; padding: 3rem var(--edge); }
+.projects ul { display: grid; gap: 1.75rem; margin: 0.9rem 0 0; padding: 0; list-style: none; }
+.projects li { display: grid; gap: 0.4rem; align-content: start; }
+.projects h3 a { text-decoration-thickness: 2px; }
+.projects h3 a:hover { color: #2456e6; }
 .figure { display: block; width: var(--figure); height: auto; }
 
 @media (min-width: 60rem) {
@@ -75,5 +81,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .side dd { font-size: 1.75rem; }
   .side .main { font-size: 1rem; }
   .step { grid-template-columns: 1fr 1fr; gap: var(--edge); align-items: center; }
-  .step:nth-of-type(even) .figure { order: 1; }
+  .step:nth-child(even of .step) .figure { order: 1; }
+  .projects ul { grid-template-columns: 1fr 1fr; gap: var(--edge); margin-top: 1.5rem; }
+  .projects .text { justify-items: stretch; }
 }
