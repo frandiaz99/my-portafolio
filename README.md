@@ -17,6 +17,8 @@ npm run typecheck
 - `src/lib/game.ts`: reglas del juego y bot, sin dibujo.
 - `src/lib/figures.ts`: figuras y colores. Cada figura es una grilla de letras; para sumar una, agregala ahí y usala en un paso de `content.ts`.
 - `src/lib/blocks.ts`: dibuja el tablero y los bloques que viajan de una figura a la otra según el scroll. Se ubican solos según dónde estén en la página las figuras (`data-figure`) y los textos (`data-text`), donde se aclaran para que se pueda leer.
-- `src/lib/scores.ts`: récord de cada persona, en su navegador.
+- `src/lib/scores.ts`: récord de cada persona, en su navegador, y ranking de todos.
+- `supabase/migrations/`: base del ranking, en el proyecto `portafolio` de Supabase. La página no toca la tabla: llama a `top_scores()` y `save_score()`, que valida el puntaje, bloquea palabras y acepta hasta 30 envíos por minuto. La clave que está en el código es pública. Si la base no responde, el juego sigue con el récord local.
+- `.github/workflows/ranking.yml`: consulta el ranking cada tres días para que Supabase no pause el proyecto.
 
 Cada push a `main` publica el sitio con GitHub Actions.

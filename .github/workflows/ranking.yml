@@ -1,0 +1,21 @@
+# Supabase pausa los proyectos gratuitos que nadie usa durante una semana.
+# Esta consulta al ranking cada tres días lo mantiene despierto y avisa por mail si dejó de responder.
+name: Mantener activo el ranking
+
+on:
+  schedule:
+    - cron: "17 12 */3 * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  consultar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar el ranking
+        run: |
+          curl --fail --silent --show-error --max-time 30 --retry 3 --retry-all-errors \
+            -X POST "https://ibdlrcyidleaknxelrgt.supabase.co/rest/v1/rpc/top_scores" \
+            -H "apikey: sb_publishable_4y9cnMap4kkh6gMnyCC0cQ_kJ7ysA8x" \
+            -H "Content-Type: application/json" -d '{}'
