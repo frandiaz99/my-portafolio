@@ -97,6 +97,14 @@ export class Game {
     else this.lock();
   }
 
+  /** Baja la pieza hasta el fondo de una vez. */
+  drop() {
+    if (this.over) return;
+    while (this.fits(this.piece.cells, this.piece.x, this.piece.y + 1)) this.piece.y++;
+    this.wait = 0;
+    this.lock();
+  }
+
   cells(): Cell[] {
     const out: Cell[] = [];
     this.board.forEach((row, y) => row.forEach((color, x) => color && out.push({ x, y, color })));
