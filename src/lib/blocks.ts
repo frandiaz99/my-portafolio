@@ -147,7 +147,7 @@ export function createBlocks(layer: HTMLCanvasElement, board: HTMLCanvasElement,
     return most * PALE;
   };
 
-  const drawBoard = (full: boolean, alpha: number) => {
+  const drawBoard = (full: boolean, alpha: number, lift: number) => {
     const cell = home.cell;
     desk.setTransform(ratio, 0, 0, ratio, 0, 0);
     desk.clearRect(0, 0, board.clientWidth, board.clientHeight);
@@ -158,7 +158,7 @@ export function createBlocks(layer: HTMLCanvasElement, board: HTMLCanvasElement,
     desk.fillStyle = "#dde2e9";
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) desk.fillRect((x + 0.5) * cell - 1, (y + 0.5) * cell - 1, 2, 2);
     desk.globalAlpha = 1;
-    if (full) for (const c of game.cells()) square(desk, (c.x + 0.5) * cell, (c.y + 0.5) * cell, cell, PALETTE[c.color]);
+    if (full) for (const c of game.cells()) square(desk, (c.x + 0.5) * cell, (c.y + 0.5 + (c.loose ? lift : 0)) * cell, cell, PALETTE[c.color]);
   };
 
   const drawFall = (stop: number, progress: number, scroll: number) => {
@@ -204,7 +204,7 @@ export function createBlocks(layer: HTMLCanvasElement, board: HTMLCanvasElement,
 
     const atHome = still.matches || eased <= HOME;
     if (!atHome) rest = game.human ? 700 : 0; // al volver, un respiro antes de seguir la partida
-    const playing = atHome && scroll <= HOME && !paused() && !game.over && (game.human || !still.matches);
+    const playing = atHome && scroll <= HOME && !paused() && !game.over && (game.human || !still.matches); // sin partida, la pieza flota
     if (playing) {
       if (rest > 0) rest -= dt;
       else game.tick(dt);
@@ -221,7 +221,9 @@ export function createBlocks(layer: HTMLCanvasElement, board: HTMLCanvasElement,
     const falling = !atHome && here && progress < 1 && (progress > 0 || stops[stop - 1]?.orbit);
     const circling = !atHome && here?.orbit && progress >= 1;
 
-    drawBoard(atHome || !stops.length, still.matches ? 1 : clamp(1 - eased / 120));
+    const shown = still.matches ? 1 : clamp(1 - eased / 120);
+    drawBoard(atHome || !stops.length, shown, game.human || still.matches ? 0 : 0.5 - 0.5 * Math.cos(now / 450));
+    board.parentElement!.style.setProperty("--shown", String(shown)); // la invitación se va con el tablero
     sky.setTransform(ratio, 0, 0, ratio, 0, 0);
     sky.clearRect(0, 0, width, height);
     if (falling) drawFall(stop, progress, scroll);

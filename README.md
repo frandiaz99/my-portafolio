@@ -14,7 +14,7 @@ npm run typecheck
 ```
 
 - `src/lib/content.ts`: todos los textos y links, en los dos idiomas.
-- `src/lib/game.ts`: reglas del juego y bot, sin dibujo.
+- `src/lib/game.ts`: reglas del juego, sin dibujo. Hasta que alguien juega, el tablero espera con una pieza flotando.
 - `src/lib/figures.ts`: figuras y colores. Cada figura es una grilla de letras de 13 columnas; para sumar una, agregala ahí y usala en un paso de `content.ts`.
 - `src/lib/blocks.ts`: dibuja el tablero y los bloques que viajan de una figura a la otra según el scroll. Se ubican solos según dónde estén en la página las figuras (`data-figure`) y los textos (`data-text`), donde se aclaran para que se pueda leer. En una lista con `data-ring` (los proyectos) rodean cada elemento, dan una vuelta y siguen.
 - `src/components/Progress.tsx`: barra fija abajo con un bloque por parte de la página, que se llena según el scroll. Los nombres están en `content.ts`.

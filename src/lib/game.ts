@@ -1,4 +1,4 @@
-// Reglas del juego de bloques y del bot. Acá no se dibuja nada.
+// Reglas del juego de bloques. Acá no se dibuja nada.
 import type { Color } from "./figures";
 
 export const COLS = 10;
@@ -7,7 +7,8 @@ const POINTS = [10, 100, 300, 500, 800]; // por pieza, según las líneas que co
 
 type Pair = [number, number];
 type Piece = { color: Color; cells: Pair[]; box: number };
-export type Cell = { x: number; y: number; color: Color };
+/** `loose` marca los bloques de la pieza que está en el aire. */
+export type Cell = { x: number; y: number; color: Color; loose?: boolean };
 
 const PIECES: Piece[] = [
   { color: "c", box: 4, cells: [[0, 1], [1, 1], [2, 1], [3, 1]] },
@@ -19,14 +20,14 @@ const PIECES: Piece[] = [
   { color: "o", box: 3, cells: [[2, 0], [0, 1], [1, 1], [2, 1]] },
 ];
 
-// El bot arranca con una partida empezada, para que al entrar ya haya bloques.
+// Lo que se ve antes de jugar, para que al entrar ya haya bloques.
 const OPENING = ["pp......rr", "pppg..brro", "ggyyccbbbo", ".gyyccccoo"];
 
 const turn = (cells: Pair[], box: number) => cells.map(([x, y]): Pair => [box - 1 - y, x]);
 const emptyRow = () => new Array<Color | null>(COLS).fill(null);
 
 export class Game {
-  /** true mientras juega una persona; si no, juega el bot. */
+  /** true durante una partida; si no, el tablero espera a que alguien juegue. */
   human = false;
   over = false;
   score = 0;
@@ -38,7 +39,6 @@ export class Game {
   private board: (Color | null)[][] = [];
   private piece!: Piece & { x: number; y: number };
   private bag: Piece[] = [];
-  private plan = { turns: 0, x: 0 };
   private wait = 0;
 
   constructor() {
@@ -61,13 +61,12 @@ export class Game {
 
   /** Avanza el juego; devuelve true si algo cambió de lugar. */
   tick(dt: number) {
-    if (this.over) return false;
+    if (this.over || !this.human) return false;
     this.time += dt;
     this.wait += dt;
-    const pace = this.human ? Math.max(170, 540 - this.lines * 12) : 95;
-    if (this.wait < pace) return false;
+    if (this.wait < Math.max(170, 540 - this.lines * 12)) return false;
     this.wait = 0;
-    if (this.human || !this.follow()) this.fall();
+    this.fall();
     return true;
   }
 
@@ -109,7 +108,7 @@ export class Game {
     const out: Cell[] = [];
     this.board.forEach((row, y) => row.forEach((color, x) => color && out.push({ x, y, color })));
     if (!this.over) {
-      for (const [x, y] of this.piece.cells) out.push({ x: x + this.piece.x, y: y + this.piece.y, color: this.piece.color });
+      for (const [x, y] of this.piece.cells) out.push({ x: x + this.piece.x, y: y + this.piece.y, color: this.piece.color, loose: true });
     }
     return out;
   }
@@ -130,11 +129,7 @@ export class Game {
       }
     }
     this.piece = { ...this.bag.pop()!, x: 3, y: 0 };
-    if (!this.fits(this.piece.cells, this.piece.x, this.piece.y)) {
-      this.over = true;
-      return;
-    }
-    if (!this.human) this.plan = this.think();
+    if (!this.fits(this.piece.cells, this.piece.x, this.piece.y)) this.over = true;
   }
 
   private lock() {
@@ -145,51 +140,6 @@ export class Game {
     this.lines += done;
     this.score += POINTS[done];
     this.spawn();
-    if (this.over && !this.human) this.start(false);
-    else this.onChange();
-  }
-
-  /** El bot da un paso hacia el lugar elegido; false si ya puede dejarla caer. */
-  private follow() {
-    if (this.plan.turns > 0) {
-      this.plan.turns--;
-      this.rotate();
-      return true;
-    }
-    const before = this.piece.x;
-    if (before !== this.plan.x) this.move(Math.sign(this.plan.x - before));
-    return this.piece.x !== before;
-  }
-
-  /** Prueba todos los lugares posibles y elige el que deja el tablero más bajo, parejo y sin huecos. */
-  private think() {
-    let best = { turns: 0, x: this.piece.x }, top = -Infinity;
-    let cells = this.piece.cells;
-    for (let turns = 0; turns < 4; turns++) {
-      for (let x = -2; x < COLS; x++) {
-        if (!this.fits(cells, x, 0)) continue;
-        let y = 0;
-        while (this.fits(cells, x, y + 1)) y++;
-        const filled = this.board.map((row) => row.map(Boolean));
-        for (const [cx, cy] of cells) filled[cy + y][cx + x] = true;
-        const lines = filled.filter((row) => row.every(Boolean)).length;
-        let height = 0, holes = 0, bumps = 0, last = -1;
-        for (let col = 0; col < COLS; col++) {
-          const first = filled.findIndex((row) => row[col]);
-          const h = first < 0 ? 0 : ROWS - first;
-          if (first >= 0) for (let row = first; row < ROWS; row++) if (!filled[row][col]) holes++;
-          height += h;
-          if (last >= 0) bumps += Math.abs(h - last);
-          last = h;
-        }
-        const value = 1.9 * lines - 0.51 * height - 0.9 * holes - 0.18 * bumps;
-        if (value > top) {
-          top = value;
-          best = { turns, x };
-        }
-      }
-      cells = turn(cells, this.piece.box);
-    }
-    return best;
+    this.onChange();
   }
 }

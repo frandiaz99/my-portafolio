@@ -38,7 +38,7 @@ export function Game({ t }: { t: Content["game"] }) {
     return blocks.stop;
   }, []);
 
-  /** Abre o cierra el ranking; mientras tapa el tablero, el bot espera. */
+  /** Abre o cierra el ranking; mientras tapa el tablero, la pieza no flota. */
   const show = (on: boolean) => {
     paused.current = on;
     setOpen(on);
@@ -48,7 +48,7 @@ export function Game({ t }: { t: Content["game"] }) {
     show(false);
     game.current?.start(human);
     if (human) markPlayed();
-    // Sin esto el foco queda en el botón, que pasa a ser "Terminar", y la barra espaciadora corta la partida.
+    // El botón de jugar desaparece: sin esto se pierde el foco.
     if (human) board.current?.focus({ preventScroll: true });
     wake.current();
   };
@@ -127,12 +127,18 @@ export function Game({ t }: { t: Content["game"] }) {
         {ended && (
           <Ranking t={t} result={now} record={record} onPlay={() => start(true)} onClose={() => start(false)} />
         )}
+        {!open && !now.human && (
+          <div className="invite">
+            <button type="button" className="button" onClick={() => start(true)}>{t.play}</button>
+            <p>{t.how}</p>
+          </div>
+        )}
         {open && !now.human && (
           <Ranking t={t} result={null} record={record} onPlay={() => start(true)} onClose={() => show(false)} />
         )}
       </div>
       <div className="side">
-        <p className="who">{now.human ? t.you : t.bot}</p>
+        <p className="who">{now.human ? t.you : t.idle}</p>
         <dl>
           <div><dt>{t.score}</dt><dd>{now.score.toLocaleString(t.locale)}</dd></div>
           <div><dt>{t.record}</dt><dd>{record.toLocaleString(t.locale)}</dd></div>
@@ -143,13 +149,11 @@ export function Game({ t }: { t: Content["game"] }) {
             <button type="button" aria-label={t.right} disabled={ended} onClick={() => play((g) => g.move(1))}>→</button>
             <button type="button" aria-label={t.turn} disabled={ended} onClick={() => play((g) => g.rotate())}>↻</button>
             <button type="button" aria-label={t.drop} disabled={ended} onClick={() => play((g) => g.drop())}>↓</button>
+            <button type="button" className="main" disabled={ended} onClick={() => game.current?.finish()}>{t.finish}</button>
           </div>
         ) : (
           <button type="button" className="word" aria-expanded={open} onClick={() => show(!open)}>{t.ranking}</button>
         )}
-        <button type="button" className="main" disabled={ended} onClick={() => (now.human ? game.current?.finish() : start(true))}>
-          {now.human ? t.finish : t.play}
-        </button>
       </div>
     </div>
   );

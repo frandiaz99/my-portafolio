@@ -31,7 +31,8 @@ const es = {
   game: {
     locale: "es-AR",
     help: "Desarme, un juego de bloques. Flechas a los costados para mover, arriba para girar y abajo para bajar.",
-    bot: "Juega un bot",
+    idle: "Te toca",
+    how: "Se juega con las flechas",
     you: "Jugás vos",
     score: "Puntos",
     record: "Tu récord",
@@ -130,7 +131,8 @@ const en: Content = {
   game: {
     locale: "en-US",
     help: "Desarme, a block game. Side arrows to move, up to turn and down to drop.",
-    bot: "A bot is playing",
+    idle: "Your turn",
+    how: "Use the arrows to play",
     you: "You’re playing",
     score: "Score",
     record: "Your best",
