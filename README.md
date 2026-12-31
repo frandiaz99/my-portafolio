@@ -18,7 +18,7 @@ npm run typecheck
 - `src/lib/figures.ts`: figuras y colores. Cada figura es una grilla de letras de 13 columnas; para sumar una, agregala ahí y usala en un paso de `content.ts`.
 - `src/lib/blocks.ts`: dibuja el tablero y los bloques que viajan de una figura a la otra según el scroll. Se ubican solos según dónde estén en la página las figuras (`data-figure`) y los textos (`data-text`), donde se aclaran para que se pueda leer. En una lista con `data-ring` (los proyectos) rodean cada elemento, dan una vuelta y siguen.
 - `src/components/Progress.tsx`: barra fija abajo con un bloque por parte de la página, que se llena según el scroll. Los nombres están en `content.ts`.
-- `src/lib/scores.ts`: récord de cada persona, en su navegador, y ranking de todos. Cada navegador tiene un número al azar para no mezclar a quienes usan las mismas iniciales.
+- `src/lib/scores.ts`: récord de cada persona, en su navegador, y ranking de todos, de donde sale el récord que se ve al lado del juego. Cada navegador tiene un número al azar para no mezclar a quienes usan las mismas iniciales.
 - `src/lib/visit.ts`: mide las visitas sin identificar a nadie: segundos con la página a la vista, hasta qué parte llegó (`data-part`), si jugó y el idioma. No cuenta en `localhost` ni en un navegador que haya entrado una vez con `?yo`.
 - `src/lib/api.ts`: conexión con Supabase. La clave que está en el código es pública.
 - `supabase/migrations/`: base del proyecto `portafolio` de Supabase. La página no toca las tablas: llama a `top_scores()`, `save_score()`, que valida el puntaje, bloquea palabras y acepta hasta 30 envíos por minuto, y `log_visit()`. Si la base no responde, el juego sigue con el récord local.

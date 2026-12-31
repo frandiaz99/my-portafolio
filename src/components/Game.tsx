@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createBlocks, HOME } from "@/lib/blocks";
 import type { Content } from "@/lib/content";
 import { Game as Rules } from "@/lib/game";
-import { readRecord, saveRecord } from "@/lib/scores";
+import { readRecord, saveRecord, topScores } from "@/lib/scores";
 import { markPlayed } from "@/lib/visit";
 import { Ranking } from "./Ranking";
 
@@ -20,18 +20,24 @@ export function Game({ t }: { t: Content["game"] }) {
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState({ human: false, over: false, score: 0, lines: 0, time: 0 });
   const [record, setRecord] = useState(0);
+  /** El mejor puntaje de todos; null mientras carga y "failed" si la base no responde. */
+  const [best, setBest] = useState<number | null | "failed">(null);
+  const loadBest = () => {
+    topScores().then((top) => setBest(top[0]?.score ?? 0), () => setBest((b) => b ?? "failed"));
+  };
 
   useEffect(() => {
+    loadBest();
     const g = new Rules();
     game.current = g;
-    let best = readRecord();
-    setRecord(best);
+    let mine = readRecord();
+    setRecord(mine);
     g.onChange = () => {
       setNow({ human: g.human, over: g.over, score: g.score, lines: g.lines, time: g.time });
-      if (!g.human || g.score <= best) return;
-      best = g.score;
-      setRecord(best);
-      saveRecord(best);
+      if (!g.human || g.score <= mine) return;
+      mine = g.score;
+      setRecord(mine);
+      saveRecord(mine);
     };
     const blocks = createBlocks(layer.current!, board.current!, g, () => paused.current);
     wake.current = blocks.wake;
@@ -46,6 +52,7 @@ export function Game({ t }: { t: Content["game"] }) {
   };
   const start = (human: boolean) => {
     show(false);
+    loadBest(); // pudo cambiar con la partida que terminó
     game.current?.start(human);
     if (human) markPlayed();
     // El botón de jugar desaparece: sin esto se pierde el foco.
@@ -109,6 +116,8 @@ export function Game({ t }: { t: Content["game"] }) {
   };
 
   const ended = now.human && now.over;
+  // Quien lo está superando lo ve subir. Sin conexión queda el de este navegador.
+  const top = best === null ? "–" : best === "failed" ? record : Math.max(best, now.human ? now.score : 0);
   return (
     <div className="game">
       <canvas className="layer" ref={layer} aria-hidden="true" />
@@ -141,7 +150,7 @@ export function Game({ t }: { t: Content["game"] }) {
         <p className="who">{now.human ? t.you : t.idle}</p>
         <dl>
           <div><dt>{t.score}</dt><dd>{now.score.toLocaleString(t.locale)}</dd></div>
-          <div><dt>{t.record}</dt><dd>{record.toLocaleString(t.locale)}</dd></div>
+          <div><dt>{best === "failed" ? t.record : t.best}</dt><dd>{top.toLocaleString(t.locale)}</dd></div>
         </dl>
         {now.human ? (
           <div className="pad">
