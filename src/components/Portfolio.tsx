@@ -3,13 +3,20 @@ import { content, LANGS, LINKS, type Lang } from "@/lib/content";
 import { Figure } from "./Figure";
 import { Game } from "./Game";
 import { Measure } from "./Measure";
+import { Progress } from "./Progress";
 
 export function Portfolio({ lang }: { lang: Lang }) {
   const t = content[lang];
+  const parts = [
+    { id: "portada", name: t.start },
+    ...t.steps.map(({ figure, name }) => ({ id: figure, name })),
+    { id: "proyectos", name: t.projects.name },
+    { id: "contacto", name: t.contact.name },
+  ];
 
   return (
     <main>
-      <header className="hero" data-part="portada">
+      <header className="hero" id="portada" data-part="portada">
         <nav className="languages" aria-label={t.language}>
           {LANGS.map(({ code, name, href }) =>
             code === lang
@@ -29,7 +36,7 @@ export function Portfolio({ lang }: { lang: Lang }) {
       </header>
 
       {t.steps.map((step) => (
-        <section className="step" key={step.figure} data-part={step.figure}>
+        <section className="step" key={step.figure} id={step.figure} data-part={step.figure}>
           <Figure name={step.figure} />
           <div className="text" data-text>
             <h2>{step.title}</h2>
@@ -38,7 +45,7 @@ export function Portfolio({ lang }: { lang: Lang }) {
         </section>
       ))}
 
-      <section className="projects" data-part="proyectos">
+      <section className="projects" id="proyectos" data-part="proyectos">
         <div className="text">
           <h2 data-text>{t.projects.title}</h2>
           <ul data-ring>
@@ -54,7 +61,7 @@ export function Portfolio({ lang }: { lang: Lang }) {
         </div>
       </section>
 
-      <section className="step" data-part="contacto">
+      <section className="step" id="contacto" data-part="contacto">
         <Figure name="telefono" />
         <div className="text" data-text>
           <h2>{t.contact.title}</h2>
@@ -67,6 +74,7 @@ export function Portfolio({ lang }: { lang: Lang }) {
       </section>
 
       <footer>{t.visits}</footer>
+      <Progress label={t.progress} parts={parts} />
       <Measure lang={lang} />
     </main>
   );

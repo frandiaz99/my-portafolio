@@ -5,6 +5,7 @@
   /* Lado de un bloque: en el tablero entra a lo ancho y deja ver el nombre abajo */
   --cell: clamp(17px, min((100vw - 2 * var(--edge) - 5.5rem) / 10, (100svh - 19.5rem) / 14), 42px);
   --figure: min(234px, 70vw);
+  --progress: calc(2.75rem + env(safe-area-inset-bottom));
 }
 
 * { box-sizing: border-box; }
@@ -80,7 +81,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .side button:disabled { opacity: 0.35; pointer-events: none; }
 
 /* Donde los botones no entran uno abajo del otro, van de a dos */
-@media (max-height: 40rem), (max-width: 22.4rem) {
+@media (max-height: 43rem), (max-width: 25rem) {
   .pad { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 2.4rem; gap: 0.35rem; }
 }
 
@@ -95,8 +96,32 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .projects .stack { color: #5f6673; font-size: 0.9em; }
 .projects h3 a { text-decoration-thickness: 2px; }
 .projects h3 a:hover { color: #2456e6; }
-footer { padding: 0 var(--edge) 1.25rem; color: #5f6673; font-size: 0.8125rem; }
+footer { padding: 0 var(--edge) calc(var(--progress) + 1.25rem); color: #5f6673; font-size: 0.8125rem; }
 .figure { display: block; width: var(--figure); height: auto; }
+
+/* Barra de avance. En el celular los nombres no entran juntos: se ve solo el de la parte actual */
+.progress { position: fixed; z-index: 1; inset: auto 0 0; height: var(--progress); padding: 0 var(--edge); background: #fff; border-top: 1px solid #dde2e9; }
+.progress ol { display: flex; gap: 0.3rem; margin: 0; padding: 0; list-style: none; }
+.progress li { position: relative; flex: 1; }
+.progress a { display: block; height: 2.75rem; padding-top: 0.6rem; font-size: 0.8125rem; line-height: 1.2; text-decoration: none; color: #5f6673; }
+.progress a:focus-visible { outline-offset: -3px; }
+.bar { display: block; height: 0.5rem; border-radius: 2px; background: #dde2e9; overflow: hidden; }
+.bar i { display: block; height: 100%; transform: scaleX(0); transform-origin: left; }
+.name { position: absolute; top: 1.35rem; left: 50%; transform: translateX(-50%); white-space: nowrap; opacity: 0; }
+.progress li:first-child .name { left: 0; transform: none; }
+.progress li:last-child .name { left: auto; right: 0; transform: none; }
+.progress [aria-current] { color: var(--ink); font-weight: 700; }
+.progress [aria-current] .name { opacity: 1; }
+.progress a:hover { color: #2456e6; }
+
+@media (min-width: 40rem) {
+  .progress ol { gap: 0.5rem; }
+  .progress li .name, .progress li:last-child .name { left: 0; right: auto; transform: none; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
 
 @media (min-width: 60rem) {
   :root {

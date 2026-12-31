@@ -140,8 +140,8 @@ export function Game({ t }: { t: Content["game"] }) {
         {now.human ? (
           <div className="pad">
             <button type="button" aria-label={t.left} disabled={ended} onClick={() => play((g) => g.move(-1))}>←</button>
-            <button type="button" aria-label={t.turn} disabled={ended} onClick={() => play((g) => g.rotate())}>↻</button>
             <button type="button" aria-label={t.right} disabled={ended} onClick={() => play((g) => g.move(1))}>→</button>
+            <button type="button" aria-label={t.turn} disabled={ended} onClick={() => play((g) => g.rotate())}>↻</button>
             <button type="button" aria-label={t.drop} disabled={ended} onClick={() => play((g) => g.drop())}>↓</button>
           </div>
         ) : (

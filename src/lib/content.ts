@@ -18,13 +18,15 @@ const REPOS = {
   racional: "https://github.com/frandiaz99/vialidad_grafo",
 };
 
-type Step = { figure: FigureName; title: string; text: string };
+type Step = { figure: FigureName; /** Nombre corto, para la barra de avance */ name: string; title: string; text: string };
 
 const es = {
   title: "Francisco Diaz Malbran, AI Engineer y desarrollador full stack",
   description:
     "Construyo agentes con LLM, sistemas RAG y APIs en Python, y compruebo que funcionen con evaluaciones y tests. La Plata, Argentina.",
   language: "Idioma",
+  progress: "Partes de la página",
+  start: "Inicio",
   claim: "Construyo agentes de IA y mido si funcionan.",
   game: {
     locale: "es-AR",
@@ -63,26 +65,31 @@ const es = {
   steps: [
     {
       figure: "paraguas",
+      name: "Seguros",
       title: "Arranqué en los seguros.",
       text: "Fui asesor durante tres años, antes de dedicarme al software.",
     },
     {
       figure: "catedral",
+      name: "Estudios",
       title: "Estudié Sistemas en La Plata.",
       text: "Terminé la cursada en la UNLP. En la tesis mido cuánta energía consume un clúster con 8 placas NVIDIA A100.",
     },
     {
       figure: "notebook",
+      name: "Trabajo",
       title: "Hoy desarrollo full stack.",
       text: "Desde abril de 2026, en el Ministerio de Economía de la Provincia de Buenos Aires, con React y C#. Migramos la base de datos de MySQL a Oracle.",
     },
     {
       figure: "robot",
+      name: "Agentes",
       title: "Y armo agentes de IA.",
       text: "En Python, con LangGraph y RAG. Los pruebo con evaluaciones y tests.",
     },
   ] as Step[],
   projects: {
+    name: "Proyectos",
     title: "Dos proyectos",
     list: [
       {
@@ -102,6 +109,7 @@ const es = {
     ],
   },
   contact: {
+    name: "Contacto",
     title: "¿Hablamos?",
     text: "Busco sumarme a un equipo que construya productos con IA. Escribime y coordinamos una charla.",
     mail: "Mail",
@@ -116,6 +124,8 @@ const en: Content = {
   description:
     "I build LLM agents, RAG systems and APIs in Python, and check that they work with evals and tests. La Plata, Argentina.",
   language: "Language",
+  progress: "Page sections",
+  start: "Start",
   claim: "I build AI agents and measure whether they work.",
   game: {
     locale: "en-US",
@@ -154,26 +164,31 @@ const en: Content = {
   steps: [
     {
       figure: "paraguas",
+      name: "Insurance",
       title: "I started in insurance.",
       text: "I spent three years as an advisor before moving into software.",
     },
     {
       figure: "catedral",
+      name: "Studies",
       title: "I studied Information Systems in La Plata.",
       text: "I finished my coursework at UNLP, in Argentina. My thesis measures how much energy a cluster with 8 NVIDIA A100 GPUs uses.",
     },
     {
       figure: "notebook",
+      name: "Work",
       title: "Now I’m a full stack developer.",
       text: "Since April 2026, at the Ministry of Economy of the Province of Buenos Aires, with React and C#. We moved the database from MySQL to Oracle.",
     },
     {
       figure: "robot",
+      name: "Agents",
       title: "And I build AI agents.",
       text: "In Python, with LangGraph and RAG. I check them with evals and tests.",
     },
   ],
   projects: {
+    name: "Projects",
     title: "Two projects",
     list: [
       {
@@ -193,6 +208,7 @@ const en: Content = {
     ],
   },
   contact: {
+    name: "Contact",
     title: "Let’s talk",
     text: "I’m looking to join a team that builds AI products. Write to me and we’ll set up a call.",
     mail: "Email",
